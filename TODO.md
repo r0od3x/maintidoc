@@ -10,6 +10,9 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 
 ## Vue d'ensemble
 
+> Deroule de demonstration, commande par commande :
+> **[docs/DEMO_SOUTENANCE.md](docs/DEMO_SOUTENANCE.md)**
+
 | # | Phase officielle | Etat | Preuve |
 |---|---|---|---|
 | 0 | Preparer la machine | ✅ **termine** | [00_machine.md](docs/preuves/00_machine.md) |

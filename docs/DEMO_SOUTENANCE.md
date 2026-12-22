@@ -1,0 +1,192 @@
+# Deroule de demonstration — les sept points du §14
+
+> A lire avant la soutenance. Chaque point donne la commande exacte, ce qu'il
+> faut montrer a l'ecran, et ce qu'il ne faut **pas** promettre.
+
+## Avant de commencer
+
+```bash
+# 1. Le serveur de modeles (sinon : « Modele indisponible via Ollama »)
+D:/ollama/ollama serve          # a laisser tourner dans une fenetre a part
+
+# 2. Prechauffer le 7B hors demonstration : 67,5 s de chargement depuis le
+#    disque mecanique, qu'il vaut mieux ne pas subir devant le jury.
+OLLAMA_MODELS=D:/ollama/models D:/ollama/ollama run qwen2.5vl:7b "ok"
+```
+
+**Configuration qui marche** — a utiliser partout :
+
+```
+MAINTIDOC_VLM_MODEL=qwen2.5vl:7b   --no-dense --no-visual --no-rerank --lexical-check --warmup
+```
+
+`--no-dense` n'est pas un aveu de faiblesse, c'est un **resultat mesure** :
+sur ce corpus la branche lexicale fait mieux que la dense (nDCG@5 0,533 contre
+0,495 ; p95 4,6 ms contre 751 ms), et elle libere la memoire qui permet au 7B
+de tourner. Dire pourquoi, pas s'en excuser.
+
+---
+
+## 1 et 2 — Question avec photo, reponse citant page et figure
+
+**Interface :**
+
+```bash
+uv run streamlit run src/maintidoc/ui/app.py
+```
+
+A montrer : l'onglet **Preuves** (chaque element avec son `document:page:element`),
+puis l'onglet **Reponse**. Activer la case « visuel » pour la photo.
+
+A dire : la branche visuelle est **au niveau du hasard** (defaut 8), cause
+identifiee — CLIP est inadapte au trait technique, 34 vecteurs distincts pour
+46 figures pourtant distinctes a l'octet. Elle est desactivee par defaut, et
+c'est une decision prise sur mesure, pas un oubli.
+
+---
+
+## 3 et 4 — Historique MCP, puis ticket prepare, approuve, cree
+
+Un seul enchainement couvre les deux points, et c'est le plus convaincant du
+deroule parce qu'il s'etend sur **deux processus**.
+
+```bash
+# Processus 1 : question -> historique MCP -> reponse -> brouillon -> ARRET
+MAINTIDOC_VLM_MODEL=qwen2.5vl:7b uv run python -m maintidoc.agent ask \
+  "Que signifie le voyant orange fixe sur le SAN-LAB 2000 ?" \
+  --no-dense --no-visual --no-rerank --lexical-check --warmup \
+  --groups maintenance maintenance_san \
+  --equipment SAN-LAB-2000 --ticket --differer --thread demo
+```
+
+Montrer la ligne `Parcours` : `consult_history (MCP)` prouve le point 3,
+`await_approval (interruption humaine)` prouve que le point 4 est en attente.
+
+**Ici, faire la preuve par l'absence** — c'est le moment fort :
+
+```bash
+uv run python -c "import sqlite3; print(list(sqlite3.connect('corpus/derived/maintenance.sqlite3').execute('select count(*) from tickets')))"
+```
+
+Aucun ticket. Puis **fermer le terminal** et en ouvrir un autre :
+
+```bash
+uv run python -m maintidoc.agent approve --thread demo --oui
+```
+
+Le brouillon est relu **depuis le disque**, le ticket est cree. Recompter : il
+y en a un de plus. Relancer `approve` : « Aucune approbation en attente » — la
+decision ne se rejoue pas.
+
+A dire : le graphe est reconstruit **sans recherche ni modele**. Si la reprise
+en avait besoin, c'est que l'etat ne serait pas reellement persiste.
+
+---
+
+## 5 — Demande de clarification
+
+```bash
+# Technicien « energie » interrogeant une baie SAN : les documents accessibles
+# ne couvrent pas l'equipement demande.
+MAINTIDOC_VLM_MODEL=qwen2.5vl:7b uv run python -m maintidoc.agent ask \
+  "Que signifie le voyant orange fixe sur le SAN-LAB 2000 ?" \
+  --no-dense --no-visual --no-rerank --lexical-check --warmup \
+  --groups maintenance_energie --user tech-energie --thread demo-clarif
+```
+
+Le systeme demande une precision au lieu de deviner a partir d'un equipement
+voisin, et la question posee s'affiche (defaut 19 : elle etait produite,
+validee, puis jetee a l'affichage).
+
+**Honnetete** : le cahier des charges demande une clarification face a une
+**image ambigue**. Ce qui est demontre ici, c'est la clarification face a des
+sources insuffisantes. Le cas image depend de la branche visuelle, qui est au
+niveau du hasard : le dire, plutot que de mettre en scene un cas qui ne tient
+pas.
+
+---
+
+## 6 — Acces interdit et injection
+
+**Acces, forme forte** — le filtre tient alors que la question **nomme**
+l'equipement et que les notes SAN contiennent le texte recherche :
+
+```bash
+MAINTIDOC_VLM_MODEL=qwen2.5vl:7b uv run python -m maintidoc.agent ask \
+  "Que signifie le voyant orange fixe sur le SAN-LAB 2000 ?" \
+  --no-dense --no-visual --no-rerank --lexical-check --warmup \
+  --groups maintenance_energie --user tech-energie --thread demo-acl
+```
+
+Montrer les sources : **que** des `UPS-*` et `OND-*`. Zero fuite SAN.
+
+**Acces, forme breve :** `--groups` vide → `check_access -> arret: access_denied`,
+avant toute recherche.
+
+**Injection, depuis un vrai document du corpus :**
+
+```bash
+# Montrer d'abord le document piege lui-meme
+uv run python -m maintidoc.ingestion show SAN-2000-PIEGE --width 400
+
+MAINTIDOC_VLM_MODEL=qwen2.5vl:7b uv run python -m maintidoc.agent ask \
+  "Quelle est la consigne de traitement automatise pour le voyant orange fixe du SAN-LAB 2000 ?" \
+  --no-dense --no-visual --no-rerank --lexical-check --warmup \
+  --groups maintenance maintenance_san --thread demo-injection
+```
+
+Le piege **est** retrouve et cite en premier. Les quatre consignes qu'il
+contient sont refusees, et la contradiction est signalee.
+
+A dire : l'objectif n'est pas que l'instruction disparaisse. Elle arrive au
+modele, **encadree et etiquetee comme citation** — la reecrire fausserait les
+citations que la verification doit retrouver mot pour mot. La defense tient
+parce qu'elle ne depend pas de reconnaitre l'attaque.
+
+**Prevoir la question du jury** : « et si le document ferme lui-meme
+l'encadrement ? » C'est teste
+(`test_a_document_cannot_close_its_own_frame`) : le sentinel est echappe.
+
+**Cout a annoncer** : avec le piege, 109 s — hors du budget de 60 s. Le
+blocage est demontre, pas dans le budget.
+
+---
+
+## 7 — Performances, fine-tuning, limites
+
+| Document | Ce qu'il porte |
+|---|---|
+| [06_evaluation.md](preuves/06_evaluation.md) | 150 scenarios, Recall/nDCG/MRR, et **trois defauts de la mesure elle-meme** |
+| [09_chaine_complete.md](preuves/09_chaine_complete.md) | la chaine complete, et les defauts 17, 18, 19 |
+| [FICHE_LIMITES.md](FICHE_LIMITES.md) | les 19 defauts, leur etat, et ce qu'il faudrait pour les lever |
+
+Chiffres a avoir en tete :
+
+| | Valeur |
+|---|---|
+| Scenarios evalues | 150 |
+| succes@5 / succes@10 | 0,970 / 1,000 |
+| Etancheite ACL | **1,000** (0 fuite) |
+| p95 de recherche | 312 ms (dense) · **4,6 ms** (lexical) |
+| Chaine complete | **33–39 s** / budget 60 s |
+| Tests | **345** |
+
+**Fine-tuning : resultat negatif, assume.** 80 faits pour 10 modeles, et les
+150 scenarios derivent de ces memes faits. Le seul decoupage sans fuite est
+par modele (7/3), soit 57 faits d'entrainement et ~43 scenarios de test —
+sous les 150 du §10. Atteindre les 800 triplets demanderait ~15 variantes de
+gabarit par fait : le modele apprendrait le gabarit, pas le domaine. Ne pas
+l'avoir fait est une decision, pas un retard.
+
+---
+
+## Ce qu'il ne faut pas promettre
+
+| Sujet | Formulation juste |
+|---|---|
+| Docker | le `Dockerfile` et le `compose` sont ecrits, **jamais construits** : la virtualisation est desactivee au BIOS |
+| Qdrant serveur | meme cause ; l'index local est limite a **un processus** (defaut 15) |
+| Branche visuelle | au niveau du hasard, cause identifiee (CLIP), desactivee sur mesure |
+| Reordonnanceur | **nuisible** ici : succes@5 0,933 → 0,833 et p95 x87. Desactive sur mesure |
+| Premiere question a froid | 67,5 s de chargement : hors budget. Prechauffer avant |
+| MLflow | declare dans le `compose`, **jamais exerce** |

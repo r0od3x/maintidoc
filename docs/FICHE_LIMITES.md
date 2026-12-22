@@ -254,7 +254,28 @@ ailleurs — la chaine complete rend `answered` en 33 a 39 s.
 
 ---
 
-## 8. Ce qu'il faudrait pour lever les limites principales
+---
+
+## 8. Couverture des sept points de demonstration (§14)
+
+| # | Point | Etat | Ou |
+|---|---|---|---|
+| 1 | Question accompagnee d'une photo | 🟡 l'interface l'accepte ; la branche visuelle est au niveau du hasard (defaut 8) | [07](preuves/07_produit.md) §1.4 |
+| 2 | Reponse citant une page et une figure | ✅ citations verifiees, OCR de figure inclus dans le dossier | [09](preuves/09_chaine_complete.md) §5 |
+| 3 | Consulter l'historique via MCP | ✅ `consult_history (MCP)` dans le parcours de la chaine reelle | [09](preuves/09_chaine_complete.md) §6.3 |
+| 4 | Preparer, approuver puis creer un ticket | ✅ **en deux processus** ; aucun ticket avant la decision | [09](preuves/09_chaine_complete.md) §6.3 |
+| 5 | Clarification face a une image ambigue | 🟡 clarification demontree sur **sources insuffisantes**, pas sur image | [09](preuves/09_chaine_complete.md) §4, §7.1 |
+| 6 | Blocage d'un acces et d'une injection | ✅ les deux, sur la chaine reelle, piege depuis le corpus | [09](preuves/09_chaine_complete.md) §7 |
+| 7 | Performances, fine-tuning, limites | ✅ 150 scenarios ; fine-tuning : resultat negatif argumente | [06](preuves/06_evaluation.md) |
+
+Deux points restent partiels, et pour la **meme cause** : la branche visuelle.
+Son echec est mesure et sa cause identifiee — CLIP produit 34 vecteurs
+distincts pour 46 figures pourtant distinctes a l'octet, et il est inadapte au
+trait technique. C'est un resultat, pas une tache en retard.
+
+Le deroule commande par commande est dans [DEMO_SOUTENANCE.md](DEMO_SOUTENANCE.md).
+
+## 9. Ce qu'il faudrait pour lever les limites principales
 
 | Limite | Ce qu'il faut | Cout |
 |---|---|---|
