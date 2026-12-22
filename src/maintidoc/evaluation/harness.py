@@ -179,6 +179,14 @@ class Report:
             ),
             "par_famille": self.by_kind(),
             "erreurs": sum(1 for r in self.results if r.error),
+            # Compter les erreurs sans les nommer rend la campagne
+            # indiagnosticable : trois echecs sur trente, c'est 10 % du bras,
+            # et il faut pouvoir dire lesquels et pourquoi.
+            "erreurs_detail": [
+                {"scenario": r.scenario.scenario_id, "erreur": r.error}
+                for r in self.results
+                if r.error
+            ],
         }
 
 

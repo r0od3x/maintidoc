@@ -1,0 +1,219 @@
+# MaintiDoc — fiche de limites
+
+> Livrable §13.5. Derniere mise a jour : phase 7.
+> Chaque limite renvoie a la mesure qui l'etablit. Aucune n'est une estimation.
+
+Ce document existe pour etre lu **avant** la demonstration. Un assistant
+documentaire de maintenance qui se trompe sans le dire est plus dangereux
+qu'un assistant qui refuse de repondre : la fiche enumere donc ce que le
+systeme ne sait pas faire, avec la preuve de chaque affirmation.
+
+---
+
+## 1. Ce qui fonctionne, mesure
+
+| Capacite | Mesure | Source |
+|---|---|---|
+| Recherche sur index reel | succes@10 = 1,000 sur 135 scenarios positifs | [06_evaluation.md](preuves/06_evaluation.md) |
+| | succes@5 = 0,970 · Recall@5 = 0,694 · nDCG@5 = 0,523 | |
+| Latence de recherche | p95 = 313 ms (budget §10 : 30 s) | |
+| Cloisonnement par groupes | etancheite 1,000, zero fuite sur 10 scenarios | |
+| Ingestion et OCR | 343 elements, 41 documents, 26 elements OCR | [01_stockage.md](preuves/01_stockage.md) |
+| Outils MCP | 3 outils, client reel, tickets sur PostgreSQL | [04_mcp.md](preuves/04_mcp.md) |
+| Identite verifiee | jeton HS256, groupes pris a l'annuaire | [05_securite.md](preuves/05_securite.md) |
+| Recherche par photo | la photo interroge l'espace visuel (§14.1) | `test_phase7_ui.py` |
+
+---
+
+## 2. Limites materielles — la contrainte dominante
+
+La machine de developpement a un **RTX 3050 portable de 4 Go** (3,2 Gio
+reellement disponibles), 15,8 Go de RAM et 4 coeurs. Le §11 du cahier des
+charges pose 24 Go de VRAM en hypothese, a valider par la mesure. La mesure a
+ete faite, et l'hypothese est fausse sur cette machine.
+
+### 2.1 La generation ne certifie pas ses reponses (defaut 11)
+
+| Modele | Charge a cote de BGE-M3 | Certifie ses citations |
+|---|---|---|
+| Qwen2.5-VL 3B | oui | **non** |
+| Qwen2.5-VL 7B | **non** (`failed to allocate buffer of size 3 223 148 544`) | oui |
+
+Le 3B repond correctement — « Il n'impose pas un arret immediat » — puis conclut
+`needs_clarification` en affirmant que les sources ne mentionnent pas ce qu'il
+vient de citer. Porter `top_k` de 6 a 14 n'y change rien.
+
+**Consequence** : les statuts `answered` et `draft_ticket` ne sont pas
+atteignables sur cette machine. L'interface bascule alors en mode
+« recherche », qui rend les preuves sourcees sans les resumer. Un resume non
+certifie serait pire qu'une absence de resume.
+
+### 2.2 Le budget de latence du §10 est depasse de bout en bout
+
+| Etage | p95 | Budget |
+|---|---|---|
+| Recherche seule | 313 ms | — |
+| Chaine complete | **29 a 60 s** | < 30 s |
+
+Debit mesure : 82,8 jetons/s en prompt, 15,0 en generation. Un prompt de 1500
+jetons coute donc 18 s, et `num_predict = 900` jusqu'a 60 s. Le depassement est
+arithmetique, pas accidentel : il ne se corrige pas par reglage.
+
+### 2.3 Le fichier d'echange s'epuise sous le reordonnanceur (defaut 16)
+
+`OSError 1455 : le fichier de pagination est insuffisant`. C'est la cause des
+**3 erreurs sur 30** du bras avec reordonnanceur. Le fichier d'echange a deja
+ete deplace sur le disque D en phase 0 ; il reste insuffisant quand le
+reordonnanceur et BGE-M3 coexistent.
+
+### 2.4 Le taux de citations soutenues n'est pas mesurable
+
+Le §10 demande >= 90 % de citations soutenues. Le mesurer suppose une chaine
+qui produise des reponses certifiees ; elle n'existe pas sur cette machine
+(2.1). **Le chiffre n'est pas estime : il est declare non mesure.**
+
+---
+
+## 3. Limites de la recherche
+
+### 3.1 Le reordonnanceur nuit, mesure sur scenarios identiques (defaut 9)
+
+Comparaison a l'identique, 30 memes scenarios :
+
+| Mesure | Sans reordonnanceur | Avec |
+|---|---|---|
+| succes@5 | **0,933** | 0,833 |
+| Recall@5 | **0,528** | 0,378 |
+| Recall@20 | **0,783** | 0,633 |
+| nDCG@5 | **0,403** | 0,274 |
+| MRR@10 | **0,531** | 0,405 |
+| Latence p95 | **357 ms** | 31 093 ms (**87x**) |
+| Erreurs | **0** | 3 |
+
+Le reordonnanceur generique `BAAI/bge-reranker-v2-m3` est **moins bon sur
+toutes les mesures de qualite** et 87 fois plus lent. Il est desactive par
+defaut. Sur ce corpus il remonte six « Note technique » quasi identiques pour
+six equipements differents et evince la bonne reponse.
+
+### 3.2 La branche visuelle est au niveau du hasard (defaut 8)
+
+46 figures pour **17 vecteurs distincts** : dix documents partagent une figure
+« circuit documentaire » identique au pixel pres, toutes familles confondues.
+Position de la figure attendue : 37/46, 15/46, 18/46 — le hasard donne ~23.
+Cosinus moyen entre paires d'images : 0,748 (texte : 0,547), et 26,7 % des
+paires au-dessus de 0,95.
+
+La branche est donc **desactivee par defaut**. La recherche par photo du §14.1
+fonctionne techniquement, mais elle herite de cette limite : c'est le corpus
+qui est en cause, pas le chemin de code.
+
+### 3.3 Le rappel depend de la formulation (defaut 13)
+
+Meme besoin d'information, meme verite de terrain, 35 scenarios chacun :
+
+| Formulation | succes@5 | Recall@5 |
+|---|---|---|
+| « Que signifie le *voyant orange fixe* sur le *X* ? » | 0,886 | 0,419 |
+| « Sur le *X*, a quoi correspond le *voyant orange fixe* ? » | 1,000 | 0,695 |
+
+**0,276 de rappel d'ecart pour un changement de tournure.** Un operateur qui
+formule librement n'obtient donc pas un service constant. Le mecanisme reste
+une hypothese : l'ecart est mesure, sa cause ne l'est pas.
+
+### 3.4 Un seul processus a la fois sur l'index local (defaut 15)
+
+Qdrant en mode fichier pose un verrou exclusif. Deux onglets de l'interface,
+ou une interface et une campagne d'evaluation, et le second echoue :
+`Storage folder ... is already accessed by another instance`.
+
+**Dirimant pour une demonstration a plusieurs postes.** Le mode serveur le
+leve ; il demande la virtualisation materielle, encore desactivee dans le BIOS.
+
+---
+
+## 4. Limites du corpus
+
+Le corpus est **synthetique** : 41 documents generes par gabarit a partir de 80
+faits sur 10 modeles d'equipement. Le §2 demande 30 a 50 documents sur deux
+familles, ce qui est respecte en nombre, mais pas en diversite reelle.
+
+**Le fine-tuning du §5 n'est pas realisable sur ce corpus** (800 a 1500
+triplets demandes) :
+
+| | Valeur |
+|---|---|
+| Faits disponibles | 80 |
+| Scenarios d'evaluation derives des **memes** faits | 150 |
+| Seul decoupage sans fuite (par modele, 7/3) | 57 faits d'entrainement |
+| Scenarios de test restants | ~43 (le §10 en demande 150) |
+| Variantes synthetiques necessaires pour 800 triplets | ~15 par fait |
+
+Les questions etant deja produites par gabarit, le modele apprendrait le
+gabarit et non le domaine. **Resultat negatif documente**, pas lacune.
+
+---
+
+## 5. Limites de securite
+
+| # | Limite | Portee |
+|---|---|---|
+| — | `neutralise()` est ecrit et teste mais **pas encore branche** sur la construction du prompt | la defense anti-injection qui tient n'est pas active |
+| — | `--groups` permet encore a l'appelant de **declarer** ses groupes | un intrus s'attribue ce qu'il veut ; l'evenement est journalise (`identity_self_asserted`) mais l'acces est accorde |
+| 14 | `maintenance` est un parapluie accorde par **tous** les documents | le cloisonnement par famille ne vaut que pour un appelant qui ne le porte pas |
+| — | Jetons **HS256** a secret partage, pas RS256/JWKS | pas de rotation de cle, pas de verification par cle publique |
+| 10 | `MemorySaver` : une approbation en attente ne survit pas au redemarrage | un ticket en attente de validation est perdu |
+| 12 | Les erreurs MCP renvoient `isError: false` | un client ne distingue pas un refus d'un succes |
+
+Le point le plus important de la phase 5 reste acquis : **le controle d'acces
+est correct des deux cotes** (MCP et recherche), avec etancheite 1,000 mesuree.
+
+---
+
+## 6. Limites de deploiement
+
+| Element | Etat |
+|---|---|
+| `Dockerfile` | ecrit, **jamais construit** |
+| `docker-compose.yml` | ecrit, **jamais lance**, syntaxe YAML validee seulement |
+| Qdrant en mode serveur | non teste |
+| MinIO | remplace par **SeaweedFS** (meme API S3) apres le changement de licence de MinIO |
+| MLflow | declare dans la composition, non exerce |
+
+**Cause unique** : la virtualisation materielle est desactivee dans le BIOS
+(F10 → System Configuration → Virtualization Technology → Enabled). Docker
+Desktop ne demarre pas.
+
+Ces fichiers sont livres comme **intention d'architecture verifiable**, pas
+comme deploiement eprouve. Les declarer « faits » reproduirait la faute de la
+phase 2, ou un `exit code 0` venait du shell et non du programme.
+
+---
+
+## 7. Defauts ouverts — recapitulatif
+
+| # | Defaut | Section |
+|---|---|---|
+| 6 | la verification de dimension s'execute apres le chargement du modele | — |
+| 7 | la divergence de backend scinde silencieusement le corpus | — |
+| 8 | branche visuelle au niveau du hasard | 3.2 |
+| 9 | reordonnanceur nuisible, 87x plus lent | 3.1 |
+| 10 | approbation en attente perdue au redemarrage | 5 |
+| 11 | le 3B ne certifie pas, le 7B ne se charge pas | 2.1 |
+| 12 | les erreurs MCP renvoient `isError: false` | 5 |
+| 13 | rappel sensible a la formulation | 3.3 |
+| 14 | `maintenance` est un groupe parapluie | 5 |
+| 15 | index local limite a un seul processus | 3.4 |
+| 16 | fichier d'echange insuffisant sous le reordonnanceur | 2.3 |
+
+---
+
+## 8. Ce qu'il faudrait pour lever les limites principales
+
+| Limite | Ce qu'il faut | Cout |
+|---|---|---|
+| Generation certifiante (2.1) | GPU de 12 Go minimum, ou service distant | materiel |
+| p95 de bout en bout (2.2) | meme chose, plus un prompt plus court | materiel |
+| Demonstration multiposte (3.4) | virtualisation BIOS + Qdrant serveur | 10 minutes |
+| Branche visuelle (3.2) | des figures reellement distinctes | regeneration du corpus |
+| Fine-tuning (4) | un corpus reel, non genere par gabarit | collecte |
+| Sensibilite a la formulation (3.3) | diagnostic par branche, puis fine-tuning | 1 a 2 jours |

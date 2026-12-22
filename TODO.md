@@ -19,7 +19,7 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 | 4 | Connecter MCP | ✅ **client reel + PostgreSQL** | [04_mcp.md](docs/preuves/04_mcp.md) |
 | 5 | Securite et gouvernance | ✅ **identite verifiee, audit** | [05_securite.md](docs/preuves/05_securite.md) |
 | 6 | Evaluation et fine-tuning | 🟡 **recherche mesuree, reponses bloquees** | [06_evaluation.md](docs/preuves/06_evaluation.md) |
-| 7 | Deploiement et produit final | ⬜ | — |
+| 7 | Deploiement et produit final | 🟡 **interface reelle, Docker non verifie** | [07_produit.md](docs/preuves/07_produit.md) |
 
 ---
 

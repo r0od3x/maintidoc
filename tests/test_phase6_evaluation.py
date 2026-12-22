@@ -323,6 +323,22 @@ def test_deep_cutoffs_distinguish_missing_from_buried():
     assert report.as_dict()["recall@20"] == 1.0
 
 
+def test_errors_are_named_not_only_counted():
+    """Trois echecs sur trente, c'est 10 % du bras : il faut savoir lesquels."""
+    from maintidoc.evaluation.harness import Report, ScenarioResult
+
+    scenario = next(s for s in build_scenarios() if s.kind == "led_meaning")
+    failed = ScenarioResult(
+        scenario=scenario, refs=[], elapsed_ms=0.0,
+        error="RuntimeError: plus de memoire",
+    )
+    payload = Report(results=[failed]).as_dict()
+    assert payload["erreurs"] == 1
+    assert payload["erreurs_detail"] == [
+        {"scenario": scenario.scenario_id, "erreur": "RuntimeError: plus de memoire"}
+    ]
+
+
 def test_cross_model_scenarios_name_a_forbidden_answer():
     """Le piege du corpus : la reponse d'un modele voisin, qui ne doit pas sortir."""
     traps = [s for s in build_scenarios() if s.kind == "cross_model"]

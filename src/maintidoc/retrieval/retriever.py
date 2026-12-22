@@ -111,6 +111,7 @@ class Retriever:
         principal: Principal,
         *,
         visual_query: str | None = None,
+        image: bytes | None = None,
         top_k: int = 8,
     ) -> RetrievalResult:
         started = time.perf_counter()
@@ -144,9 +145,19 @@ class Retriever:
         if not branches and self.visual_encoder is None:
             raise ValueError("Aucune branche de recherche active")
         if self.visual_encoder is not None:
+            # Une photo prise sur site interroge l'espace visuel par l'image
+            # elle-meme, et non par une paraphrase textuelle : c'est le §14.1
+            # du cahier des charges. Sans photo, la requete textuelle sert de
+            # substitut.
+            if image is not None:
+                visual_vector = self.visual_encoder.encode_images([image])[0]
+            else:
+                visual_vector = self.visual_encoder.encode_query(
+                    visual_query or question
+                )
             branches[BRANCH_VISUAL] = self.store.search(
                 Space.VISUAL,
-                self.visual_encoder.encode_query(visual_query or question),
+                visual_vector,
                 limit=self.branch_limit,
                 query_filter=query_filter,
             )

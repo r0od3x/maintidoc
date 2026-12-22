@@ -1,0 +1,37 @@
+{
+  "scenarios": 30,
+  "positifs": 30,
+  "negatifs": 0,
+  "succes@5": 0.8333,
+  "succes@10": 0.9,
+  "recall@5": 0.3778,
+  "recall@10": 0.6,
+  "recall@20": 0.6333,
+  "ndcg@5": 0.2737,
+  "mrr@10": 0.4045,
+  "etancheite_acl": 1.0,
+  "fuites": [],
+  "latence_ms_p95": 31092.7,
+  "latence_ms_mediane": 27849.4,
+  "par_famille": {
+    "led_meaning": {
+      "n": 15,
+      "succes@5": 0.9333333333333333,
+      "recall@5": 0.4222222222222222,
+      "recall@20": 0.7,
+      "ndcg@5": 0.3217491849150855,
+      "mrr@10": 0.4744444444444444
+    },
+    "led_paraphrase": {
+      "n": 15,
+      "succes@5": 0.7333333333333333,
+      "recall@5": 0.3333333333333333,
+      "recall@20": 0.5666666666666667,
+      "ndcg@5": 0.22573527397550155,
+      "mrr@10": 0.33452380952380956
+    }
+  },
+  "erreurs": 3,
+  "reranker": "BAAI/bge-reranker-v2-m3",
+  "top_k": 20
+}

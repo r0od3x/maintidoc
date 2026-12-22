@@ -1,0 +1,250 @@
+"""Assemblage de la chaine pour l'interface, separe de la vue.
+
+Streamlit ne sait pas se tester sans navigateur. Tout ce qui decide quelque
+chose vit donc ici, dans des fonctions ordinaires : quelles branches sont
+disponibles, ce qui manque et pourquoi, comment degrader quand le materiel ne
+suit pas. `app.py` ne fait qu'afficher.
+
+La degradation n'est pas un detail d'implementation sur cette machine. Les
+phases 3 et 6 ont etabli que sur 4 Go de VRAM le modele qui respecte le budget
+du §9 ne certifie pas ses reponses et que celui qui les certifierait ne se
+charge pas a cote de BGE-M3. Une interface qui se contenterait d'afficher une
+erreur rendrait le projet indemontrable ; une interface qui masquerait le
+probleme mentirait. Elle annonce donc ce qui fonctionne, et pourquoi le reste
+ne fonctionne pas.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from maintidoc.contracts.principal import Principal
+from maintidoc.ingestion.store import CorpusStore
+from maintidoc.retrieval import (
+    Bm25Index,
+    NoReranker,
+    Retriever,
+    VectorStore,
+    build_reranker,
+    build_text_embedder,
+    build_visual_encoder,
+)
+
+#: Ce que l'interface sait faire sans modele de generation.
+MODE_RECHERCHE = "recherche"
+#: La chaine complete, generation comprise.
+MODE_COMPLET = "complet"
+
+
+@dataclass
+class Readiness:
+    """Ce qui est disponible, et la raison de ce qui ne l'est pas.
+
+    Chaque absence porte son motif : une interface de soutenance doit pouvoir
+    repondre « pourquoi ? » sans qu'on aille lire les journaux.
+    """
+
+    dense: bool = False
+    lexical: bool = False
+    visual: bool = False
+    reranker: bool = False
+    generation: bool = False
+    reasons: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def mode(self) -> str:
+        return MODE_COMPLET if self.generation else MODE_RECHERCHE
+
+    @property
+    def can_search(self) -> bool:
+        return self.dense or self.lexical or self.visual
+
+    def as_rows(self) -> list[tuple[str, bool, str]]:
+        return [
+            ("Recherche dense (BGE-M3)", self.dense, self.reasons.get("dense", "")),
+            ("Recherche lexicale (BM25)", self.lexical, self.reasons.get("lexical", "")),
+            ("Recherche visuelle (CLIP)", self.visual, self.reasons.get("visual", "")),
+            ("Reordonnanceur", self.reranker, self.reasons.get("reranker", "")),
+            ("Generation", self.generation, self.reasons.get("generation", "")),
+        ]
+
+
+class StoreBusy(RuntimeError):
+    """L'index local est deja ouvert par un autre processus.
+
+    Qdrant en mode fichier pose un verrou exclusif : un seul processus a la
+    fois. Deux onglets, ou une interface et une campagne d'evaluation en
+    arriere-plan, et le second echoue. Ce n'est pas un defaut de l'interface
+    mais une limite du mode de deploiement, et elle est dirimante pour une
+    demonstration a plusieurs postes (§14). Le mode serveur de Qdrant la leve
+    — il demande la virtualisation materielle, encore desactivee dans le BIOS.
+    """
+
+
+@dataclass
+class Pipeline:
+    retriever: Retriever
+    corpus: CorpusStore
+    store: VectorStore
+    readiness: Readiness
+    answerer: Any | None = None
+
+    def close(self) -> None:
+        self.store.close()
+
+
+def build_pipeline(
+    settings,
+    derived: Path,
+    *,
+    dense: bool = True,
+    visual: bool = False,
+    rerank: bool = False,
+    generation: bool = True,
+) -> Pipeline:
+    """Assemble ce qui se charge, et note pourquoi le reste ne se charge pas.
+
+    Aucun composant n'est obligatoire. Le defaut est volontairement maigre
+    — dense + lexical, sans visuel ni reordonnanceur — parce que la phase 6 a
+    mesure que c'est la configuration qui sert le mieux l'utilisateur sur
+    cette machine : succes@10 de 1,000 pour 313 ms de p95, la ou le
+    reordonnanceur coute 43,9 s par requete et evince la bonne reponse.
+    """
+    readiness = Readiness()
+    corpus = CorpusStore(derived)
+    elements = list(corpus.iter_all_elements())
+    if not elements:
+        raise FileNotFoundError(
+            f"Corpus derive vide sous {derived} : lancer "
+            "`python -m maintidoc.ingestion ingest`."
+        )
+
+    text_embedder = None
+    if dense:
+        try:
+            text_embedder = build_text_embedder(settings)
+            readiness.dense = True
+        except (MemoryError, OSError) as exc:
+            readiness.reasons["dense"] = f"{type(exc).__name__}: {exc}"
+
+    visual_encoder = None
+    if visual:
+        try:
+            visual_encoder = build_visual_encoder(settings)
+            readiness.visual = True
+            # Mesure de la phase 2, defaut 8 : dix documents partagent une
+            # figure identique au pixel pres, 46 figures pour 17 vecteurs
+            # distincts. La branche est active, pas fiable.
+            readiness.reasons["visual"] = (
+                "active, mais au niveau du hasard (defaut 8 : 17 vecteurs "
+                "distincts pour 46 figures)"
+            )
+        except (MemoryError, OSError) as exc:
+            readiness.reasons["visual"] = f"{type(exc).__name__}: {exc}"
+    else:
+        readiness.reasons["visual"] = "desactivee (defaut 8)"
+
+    reranker = NoReranker()
+    if rerank:
+        try:
+            reranker = build_reranker(settings)
+            readiness.reranker = True
+            readiness.reasons["reranker"] = (
+                "actif, mais mesure nuisible : 43,9 s par requete et la bonne "
+                "reponse evincee (defaut 9)"
+            )
+        except (MemoryError, OSError) as exc:
+            readiness.reasons["reranker"] = f"{type(exc).__name__}: {exc}"
+    else:
+        readiness.reasons["reranker"] = "desactive (defaut 9)"
+
+    lexical = Bm25Index.build(elements)
+    readiness.lexical = True
+
+    try:
+        store = VectorStore.local(derived / "qdrant")
+    except RuntimeError as exc:
+        if "already accessed" in str(exc):
+            raise StoreBusy(
+                "L'index vectoriel est deja ouvert par un autre processus "
+                "(Qdrant en mode fichier n'accepte qu'un seul acces). Fermer "
+                "l'autre session, ou passer Qdrant en mode serveur."
+            ) from exc
+        raise
+    retriever = Retriever(
+        store,
+        text_embedder=text_embedder,
+        visual_encoder=visual_encoder,
+        lexical=lexical,
+        reranker=reranker,
+        max_evidence_chars=settings.max_evidence_chars,
+        max_images=settings.max_images,
+    )
+
+    answerer = None
+    if generation:
+        answerer, reason = _try_generation(settings, corpus)
+        readiness.generation = answerer is not None
+        if reason:
+            readiness.reasons["generation"] = reason
+    else:
+        readiness.reasons["generation"] = "desactivee par l'operateur"
+
+    return Pipeline(
+        retriever=retriever,
+        corpus=corpus,
+        store=store,
+        readiness=readiness,
+        answerer=answerer,
+    )
+
+
+def _try_generation(settings, corpus: CorpusStore) -> tuple[Any | None, str]:
+    """Tente de monter la generation, et rend la raison de l'echec.
+
+    Importe tard : `maintidoc.agent` tire LangGraph et Ollama, que
+    l'extra `ui` n'installe pas. Une interface de recherche doit demarrer sur
+    une machine qui n'a pas de modele.
+    """
+    try:
+        from maintidoc.generation.answering import Answerer
+        from maintidoc.generation.client import OllamaVlmClient
+        from maintidoc.verification import LlmGroundingChecker
+    except ImportError as exc:
+        return None, f"dependances absentes ({exc.name}) : extra `agent` non installe"
+
+    client = OllamaVlmClient(settings.vlm_model, host=settings.ollama_host)
+    try:
+        if not client.available():
+            return None, (
+                f"modele {settings.vlm_model} indisponible via Ollama "
+                f"({settings.ollama_host})"
+            )
+    except Exception as exc:  # le serveur peut etre absent, pas seulement le modele
+        return None, f"Ollama injoignable : {type(exc).__name__}: {exc}"
+
+    answerer = Answerer(
+        client,
+        checker=LlmGroundingChecker(client),
+        content=corpus.content,
+    )
+    return answerer, (
+        "modele joignable ; sur 4 Go de VRAM le 3B ne certifie pas ses propres "
+        "citations (defaut 11)"
+    )
+
+
+def search(
+    pipeline: Pipeline,
+    question: str,
+    principal: Principal,
+    *,
+    image: bytes | None = None,
+    top_k: int = 8,
+):
+    """Une recherche, photo comprise (§14.1)."""
+    return pipeline.retriever.retrieve(
+        question, principal, image=image, top_k=top_k
+    )

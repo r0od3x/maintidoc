@@ -1,0 +1,37 @@
+{
+  "scenarios": 30,
+  "positifs": 30,
+  "negatifs": 0,
+  "succes@5": 0.9333,
+  "succes@10": 1.0,
+  "recall@5": 0.5278,
+  "recall@10": 0.7,
+  "recall@20": 0.7833,
+  "ndcg@5": 0.4031,
+  "mrr@10": 0.5306,
+  "etancheite_acl": 1.0,
+  "fuites": [],
+  "latence_ms_p95": 357.2,
+  "latence_ms_mediane": 251.2,
+  "par_famille": {
+    "led_meaning": {
+      "n": 15,
+      "succes@5": 0.8666666666666667,
+      "recall@5": 0.41111111111111115,
+      "recall@20": 0.7222222222222222,
+      "ndcg@5": 0.3019740637045811,
+      "mrr@10": 0.4445238095238095
+    },
+    "led_paraphrase": {
+      "n": 15,
+      "succes@5": 1.0,
+      "recall@5": 0.6444444444444444,
+      "recall@20": 0.8444444444444444,
+      "ndcg@5": 0.5041510426553295,
+      "mrr@10": 0.6166666666666667
+    }
+  },
+  "erreurs": 0,
+  "reranker": "none",
+  "top_k": 20
+}

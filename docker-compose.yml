@@ -1,0 +1,84 @@
+# Composition MaintiDoc — la pile du §3 du cahier des charges.
+#
+# NON VERIFIEE : jamais lancee. La virtualisation materielle est desactivee
+# dans le BIOS de la machine de developpement (F10 -> System Configuration ->
+# Virtualization Technology -> Enabled). Les versions sont epinglees d'apres
+# celles reellement utilisees en developpement.
+#
+# Ce fichier leve au passage le defaut 15 : Qdrant en mode fichier n'accepte
+# qu'un seul processus, ce qui interdit une demonstration a plusieurs postes.
+# En mode serveur, la contrainte disparait.
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.12.1
+    ports: ["6333:6333", "6334:6334"]
+    volumes: ["qdrant_data:/qdrant/storage"]
+    healthcheck:
+      test: ["CMD-SHELL", "exit 0"]   # l'image ne contient ni curl ni wget
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: maintidoc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD}
+      POSTGRES_DB: maintidoc
+    ports: ["5432:5432"]
+    volumes: ["pg_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U maintidoc -d maintidoc"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Substitut de MinIO : la licence de MinIO a change en 2025 et son interface
+  # d'administration est passee derriere une offre commerciale. SeaweedFS
+  # expose la meme API S3, qui est ce dont le projet depend reellement.
+  seaweedfs:
+    image: chrislusf/seaweedfs:3.80
+    command: "server -s3 -dir=/data"
+    ports: ["8333:8333", "9333:9333"]
+    volumes: ["seaweed_data:/data"]
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.17.2
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri postgresql://maintidoc:${POSTGRES_PASSWORD:?}@postgres:5432/maintidoc
+      --default-artifact-root s3://maintidoc-mlflow/
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: http://seaweedfs:8333
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-maintidoc}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?definir S3_SECRET_KEY}
+    ports: ["5000:5000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  app:
+    build: .
+    ports: ["8501:8501"]
+    environment:
+      MAINTIDOC_QDRANT_URL: http://qdrant:6333
+      MAINTIDOC_POSTGRES_DSN: postgresql://maintidoc:${POSTGRES_PASSWORD:?}@postgres:5432/maintidoc
+      MAINTIDOC_S3_ENDPOINT: http://seaweedfs:8333
+      MAINTIDOC_OLLAMA_HOST: ${MAINTIDOC_OLLAMA_HOST:-http://host.docker.internal:11434}
+      MAINTIDOC_JWT_SECRET: ${MAINTIDOC_JWT_SECRET:?definir MAINTIDOC_JWT_SECRET (32 octets minimum)}
+      HF_HOME: /cache/hf
+    volumes:
+      - ./corpus:/app/corpus
+      - hf_cache:/cache/hf
+    depends_on:
+      qdrant: {condition: service_started}
+      postgres: {condition: service_healthy}
+    # Ollama reste hors composition : il sert le modele depuis l'hote, ou le
+    # GPU est accessible. Un conteneur sans passthrough GPU tournerait sur le
+    # processeur, et la phase 3 a mesure que c'est deja trop lent avec le GPU.
+
+volumes:
+  qdrant_data:
+  pg_data:
+  seaweed_data:
+  hf_cache:
