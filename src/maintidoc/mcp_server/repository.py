@@ -180,6 +180,12 @@ class MaintenanceRepository:
         ).fetchall()
         return [self._ticket_from_row(row) for row in rows]
 
+    def ticket_by_id(self, ticket_id: str) -> Ticket | None:
+        row = self.connection.execute(
+            "SELECT * FROM tickets WHERE ticket_id = ?", (ticket_id,)
+        ).fetchone()
+        return self._ticket_from_row(row) if row else None
+
     def ticket_by_idempotency_key(self, key: str) -> Ticket | None:
         row = self.connection.execute(
             "SELECT * FROM tickets WHERE idempotency_key = ?", (key,)

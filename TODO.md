@@ -1,6 +1,6 @@
 # MaintiDoc — Tableau de bord
 
-Mis a jour : **2026-12-22** · Position : **phase 3 sur 7** (feuille de route
+Mis a jour : **2026-12-22** · Position : **phase 4 sur 7** (feuille de route
 officielle) · Plan complet : [docs/PLAN_ACHEVEMENT.md](docs/PLAN_ACHEVEMENT.md)
 
 Legende : ✅ fait et **prouve par execution** · 🟡 code ecrit, pas encore
@@ -91,15 +91,20 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 | Sortie `answered` | 🔴 **materiel** | le 3B ne certifie pas ses reponses |
 | Sortie `draft_ticket` + reprise | 🔴 **materiel** | exige `ANSWERED` ; 7B en OOM a cote de BGE-M3 |
 
-## Phase 4 — Connecter MCP 🟡
+## Phase 4 — Connecter MCP ✅
 
 | Tache | Etat | Mesure |
 |---|---|---|
 | 3 outils + jeton d'approbation | ✅ | teste hors ligne |
-| Serveur MCP joint par un vrai client | ⬜ | — |
-| Les 6 refus rejoues en direct | ⬜ | — |
+| **Point d'entree stdio du serveur** | ✅ | `python -m maintidoc.mcp_server` |
+| **Serveur joint par un vrai client MCP** | ✅ | poignee de main, 3 outils, schemas |
+| `user_id` absent des arguments | ✅ | verifie **a travers le protocole** |
+| **Les 6 refus rejoues en direct** | ✅ | chacun son message propre |
+| Jeton legitime : 1 ticket, rejeu idempotent | ✅ | `created=False`, meme ticket |
 | **`--seed` idempotent** | 🔴 **defaut** | `UNIQUE constraint failed` |
-| Tickets sur PostgreSQL | ⬜ | SQL deja portable |
+| **Tickets sur PostgreSQL** | ✅ | PostgreSQL 16.10, **12 tests infra** |
+| Index unique partiel sur PostgreSQL | ✅ | verifie dans `pg_indexes` |
+| Journal d'audit, refus compris | ✅ | 12 lignes |
 
 ## Phases 5 a 7 ⬜
 
@@ -127,6 +132,7 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 | ~~2~~ | ~~`--seed` non idempotent~~ — **corrige** : existence verifiee sur `ticket_id`, **4 tests**. Premier correctif incomplet : la cle d'idempotence ne couvrait que les bases neuves | `mcp_server/seed.py` | 4 ✅ |
 | 7 | **Corpus duplique entre backends** : ingerer vers PostgreSQL puis lire en JSON local donne un corpus perime d'apparence valide, sans avertissement. L'OCR avait ete perdu ainsi | `ingestion/backends.py` | 1 |
 | 8 | **Branche visuelle au niveau du hasard** sur ce corpus (figures identiques). Decision a prendre : la conserver, la ponderer, ou documenter la limite | `retrieval/retriever.py` | 6 |
+| 12 | **Erreurs MCP hors protocole** : tout revient avec `isError: false` et un JSON `{"error"}`. Un client ne peut pas distinguer succes et refus sans lire le contenu | `mcp_server/server.py` | 5 |
 | 10 | **Point de reprise non durable** : `MemorySaver` — une approbation en attente ne survit pas a un redemarrage | `agent/graph.py` | 7 |
 | 11 | **Le 3B ne certifie pas ses reponses** : repond juste puis rend `needs_clarification` en se contredisant. Le 7B ne se charge pas a cote de BGE-M3 (OOM) | materiel | 7 |
 | 9 | **Reranker generique nuit** a la precision et coute 43,9 s (> p95 30 s du §10). Cible du fine-tuning phase 6 | `retrieval/rerank.py` | 6 |
@@ -137,7 +143,7 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 ## Etat permanent
 
 ```
-223 passed, 21 deselected   ·   ruff : propre
+223 passed (+ 12 infra), 33 deselected   ·   ruff : propre
 PostgreSQL 16.10 sur 127.0.0.1:5433 (lance a la main, ne survit pas au redemarrage)
 Ollama sur 127.0.0.1:11434 — qwen2.5vl:3b par defaut (.env)
 ```

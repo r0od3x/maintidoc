@@ -76,11 +76,10 @@ def seed(repository: MaintenanceRepository, *, seed_value: int = 20261120) -> in
     # d'idempotence ci-dessous suffit pour une base creee par ce code, mais pas
     # pour une base deja semee par la version qui n'en posait aucune : la cle
     # n'y designe rien, et la collision sur `ticket_id` remonterait encore.
-    # L'existence est donc verifiee sur l'identifiant lui-meme.
-    already = repository.connection.execute(
-        "select 1 from tickets where ticket_id = ?", ("TCK-SEED00001",)
-    ).fetchone()
-    if already:
+    # L'existence est donc verifiee sur l'identifiant lui-meme, par
+    # `ticket_by_id` : passer par la connexion ecrirait un `?` propre a SQLite
+    # dans du code que les deux moteurs doivent traverser.
+    if repository.ticket_by_id("TCK-SEED00001") is not None:
         return count
 
     repository.insert_ticket(
