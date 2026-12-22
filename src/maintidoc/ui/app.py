@@ -245,6 +245,16 @@ def main() -> None:
         trace = result.trace
         st.write(f"**Branches** : {trace.branch_counts}")
         st.write(f"**Fusionnes** : {trace.fused_count}")
+        # Rendre la detection visible : sans cela, un jury ne peut pas savoir
+        # si la preference a joue, et la demonstration du §14 repose sur un
+        # effet invisible (defaut 17).
+        if trace.preferred_documents:
+            st.write(f"**Equipement reconnu** : `{trace.preferred_documents}`")
+        else:
+            st.write(
+                "**Equipement reconnu** : aucun "
+                "(question generale, ou plusieurs modeles cites)"
+            )
         st.write(f"**Reordonnanceur** : {trace.reranker}")
         st.write(f"**Retenus** : {trace.selected_count}")
         st.write(f"**Ecartes (budget)** : {trace.dropped_for_budget}")

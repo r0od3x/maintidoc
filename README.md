@@ -15,42 +15,65 @@ explicite**.
 Cahier des charges : [`docs/cahier_des_charges.pdf`](docs/cahier_des_charges.pdf) ·
 Feuille de route : [`docs/ROADMAP.md`](docs/ROADMAP.md)
 
-## État : 7 phases sur 10 — projet en cours
+## État : les 7 phases du cahier des charges sont couvertes
 
-Le socle documentaire est construit et testé : le corpus est ingéré et indexé,
-la récupération complète fonctionne, la génération est contrainte et ses
-citations vérifiées, et l'agent orchestre le tout avec une validation humaine
-avant toute action sensible. **Les trois dernières phases restent à faire.**
+La chaîne complète fonctionne de bout en bout sur cette machine : une question
+en français, la récupération, une réponse **certifiée** avec ses citations
+vérifiées, l'historique consulté via MCP, puis un ticket **approuvé par un
+second processus** — le tout en 33 à 39 s pour un budget de 60 s.
 
-| Phase | Objet | État |
+Le projet suit les 7 phases officielles du cahier des charges. La numérotation
+interne du dépôt (10 jalons) est conservée dans
+[`TODO.md`](TODO.md) ; la correspondance y est donnée.
+
+| Phase officielle | Objet | État |
 |---|---|---|
-| 1 | Fondations, contrats, prompts versionnés | **fait** |
-| 2 | Corpus et ingestion | **fait** |
-| 3 | Indexation et stockage persistant | **fait** |
-| 4 | Récupération (ACL → hybride → RRF → reranker) | **fait** |
-| 5 | Génération sourcée et vérification des citations | **fait** (VLM non exécuté) |
-| 6 | Serveur MCP et actions sensibles | **fait** |
-| 7 | Orchestration LangGraph et validation humaine | **fait** |
-| 8 | API, interface, authentification et RBAC | *à faire* |
-| 9 | Évaluation et tests d'injection | *à faire* |
-| 10 | Fine-tuning du reranker, MLOps et déploiement | *à faire* |
+| 1 | Industrialiser le stockage vectoriel | **fait** — 3 critères sur 4 |
+| 2 | Améliorer la recherche | **fait** — mesuré, 3 résultats négatifs documentés |
+| 3 | Orchestration agentique | **fait** — `answered` en 33–39 s |
+| 4 | Connecter MCP | **fait** — client réel, PostgreSQL |
+| 5 | Sécurité et gouvernance | **fait** — identité vérifiée, audit, injection |
+| 6 | Évaluation et fine-tuning | **partiel** — 150 scénarios mesurés ; fine-tuning : résultat négatif argumenté |
+| 7 | Déploiement et produit final | **partiel** — interface réelle ; Docker écrit, **jamais construit** |
 
-### Ce qui vient ensuite
+Chiffres mesurés, pas estimés :
 
-- **Phase 8** — exposer le graphe derrière une API FastAPI (JWT, RBAC) et une
-  interface Streamlit. Aujourd'hui l'agent s'utilise en ligne de commande.
-- **Phase 9** — construire les ~150 scénarios du cahier des charges (§10) et
-  mesurer : Recall@5, nDCG@5, MRR@10, validité des citations, résistance aux
-  injections. Les défenses sont écrites ; **elles ne sont pas encore mesurées**.
-- **Phase 10** — adapter le reranker sur des négatifs difficiles (le corpus est
-  déjà construit pour cela : le *voyant orange fixe* signifie dix choses
-  différentes selon le modèle), puis MLflow, Docker Compose et livraison.
+| | Valeur |
+|---|---|
+| Scénarios évalués | **150** |
+| succès@5 / succès@10 | 0,911 / 0,948 (lexical + préférence d'équipement) |
+| Étanchéité ACL | **1,000** — 0 fuite |
+| p95 de recherche | **2,0 ms** (lexical) · 312 ms (dense) |
+| Chaîne complète | **33–39 s** / budget 60 s |
+| Tests | **346** hors modèles |
+
+### Ce qui reste, et pourquoi
+
+Deux limites tiennent au **matériel de cette machine** (4 Go de VRAM, limite de
+validation 19,8 Go, modèles sur disque mécanique) :
+
+- la branche **dense** et le modèle 7B ne tiennent pas ensemble — la
+  configuration retenue est lexicale, ce que la mesure justifie par ailleurs ;
+- une **première question à froid** coûte 67,5 s de chargement, hors budget.
+
+Deux autres tiennent à la **virtualisation désactivée au BIOS** : Docker n'a
+jamais été construit, et l'index local reste limité à un seul processus.
+
+Une tient à un **résultat négatif assumé** : la branche visuelle est au niveau
+du hasard, parce que CLIP produit 34 vecteurs distincts pour 46 figures
+pourtant distinctes à l'octet. Elle est désactivée par défaut.
+
+Tout cela est mesuré et chiffré dans
+[`docs/FICHE_LIMITES.md`](docs/FICHE_LIMITES.md) — 19 défauts, leur état, et ce
+qu'il faudrait pour lever chacun. Le déroulé de démonstration commande par
+commande est dans
+[`docs/DEMO_SOUTENANCE.md`](docs/DEMO_SOUTENANCE.md).
 
 ## Démarrage
 
 ```bash
 uv sync --group dev          # environnement reproductible (uv.lock)
-uv run pytest -q             # 192 tests hors modèles, ~23 s
+uv run pytest -q             # 346 tests hors modèles, ~30 s
 uv run ruff check .
 cp .env.example .env         # puis renseigner les valeurs locales
 ```
@@ -70,13 +93,14 @@ ingestion sont testables hors ligne.
 
 ### Corpus
 
-Le corpus compte **41 documents sur deux familles d'equipement** (baies SAN et
-onduleurs), soit 317 elements indexables :
+Le corpus compte **42 documents sur deux familles d'equipement** (baies SAN et
+onduleurs), soit **343 elements** indexables (342 points texte, 46 visuels) :
 
 | Source | Documents | Contenu |
 |---|---|---|
 | `corpus/raw/san_lab_2000/` | 1 | Manuel SAN-LAB 2000 d'origine, 9 pages |
 | `corpus/raw/genere/` | 40 | Manuels, fiches d'alarmes, procédures et notes, générés |
+| `corpus/raw/redteam/` | 1 | Note **piégée** : une instruction glissée dans un document, pour la démonstration du §14.6 |
 
 Les 40 documents générés couvrent 10 modèles fictifs. Leurs tableaux
 d'indicateurs sont **volontairement divergents** : le *voyant orange fixe*
@@ -246,6 +270,10 @@ trancher.
 
 Index réel : **316 points texte** (BGE-M3, 1024d) et **46 points visuels**
 (CLIP, 512d) sur 41 documents, construits en 302 s sur CPU.
+
+> Chiffres de la phase d'indexation. Après la régénération des figures et
+> l'ajout du document piégé, l'index courant compte **342 points texte** et
+> **46 visuels** sur **42 documents**, reconstruits en 289,6 s.
 
 Ce qui fonctionne :
 
