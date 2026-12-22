@@ -15,6 +15,7 @@ structural rather than a matter of the agent behaving well.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from langgraph.checkpoint.memory import MemorySaver
@@ -28,6 +29,7 @@ from maintidoc.generation.answering import Answerer
 from maintidoc.generation.client import GenerationError
 from maintidoc.mcp_server.approvals import ApprovalError
 from maintidoc.mcp_server.service import MaintenanceService, ToolError
+from maintidoc.retrieval.equipment import detect_model
 from maintidoc.retrieval.retriever import AccessDenied, Retriever
 
 
@@ -56,13 +58,23 @@ class MaintiDocGraph:
         service: MaintenanceService | None = None,
         top_k: int = 6,
         release_encoders: bool = False,
+        checkpointer: Any | None = None,
+        equipment_codes: Iterable[str] = (),
     ) -> None:
         self.retriever = retriever
         self.answerer = answerer
         self.service = service
         self.top_k = top_k
         self.release_encoders = release_encoders
-        self.checkpointer = MemorySaver()
+        # Les codes du corpus indexe, pour reconnaitre le modele cite dans la
+        # question. Vide par defaut : sans codes, aucune preference n'est
+        # appliquee et la recherche se comporte comme avant.
+        self.equipment_codes = frozenset(equipment_codes)
+        # Defaut 10 : une approbation en attente ne survivait pas au
+        # redemarrage. `MemorySaver` garde l'etat du graphe en memoire vive,
+        # donc un ticket en attente de validation humaine disparaissait avec le
+        # processus — precisement le cas ou quelqu'un part demander un avis.
+        self.checkpointer = checkpointer or MemorySaver()
         self.graph = self._build()
 
     # --- nodes ------------------------------------------------------------
@@ -86,11 +98,15 @@ class MaintiDocGraph:
             return _stop(state, "budget_exceeded", str(exc))
 
         _note(state, f"retrieve (tour {budget.retrieval_rounds})")
+        prefer = detect_model(state["question"], self.equipment_codes)
+        if prefer:
+            _note(state, f"equipement reconnu: {prefer}")
         try:
             result = self.retriever.retrieve(
                 state["question"],
                 state["principal"],
                 visual_query=state.get("visual_query"),
+                prefer_documents=prefer,
                 top_k=self.top_k,
             )
         except AccessDenied as exc:
@@ -256,11 +272,21 @@ class MaintiDocGraph:
             created.ticket.ticket_id,
         )
 
-    def finish(self, state: AgentState) -> AgentState:
+    @staticmethod
+    def finish(state: AgentState) -> AgentState:
         if state.get("outcome") is None:
             answer = state.get("answer")
             status = answer.status.value if answer else "failed"
-            state["outcome"] = {"status": status, "detail": ""}
+            # Defaut 19 : le detail valait "" quel que soit le statut, donc une
+            # demande de clarification arrivait au technicien **sans la
+            # question**. Le contrat exige pourtant une
+            # `clarification_question` non vide pour ce statut : elle etait
+            # produite, validee, puis jetee a l'affichage. On demandait une
+            # precision sans dire laquelle.
+            detail = ""
+            if answer is not None and answer.status is AnswerStatus.NEEDS_CLARIFICATION:
+                detail = (answer.clarification_question or "").strip()
+            state["outcome"] = {"status": status, "detail": detail}
         return state
 
     # --- edges ------------------------------------------------------------

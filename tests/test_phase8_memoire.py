@@ -98,9 +98,13 @@ class _SpyRetriever:
         self._inner = FakeRetriever()
         self.released = 0
 
-    def retrieve(self, question, principal, *, visual_query=None, image=None, top_k=8):
+    def retrieve(
+        self, question, principal, *, visual_query=None, image=None,
+        prefer_documents=None, top_k=8,
+    ):
         return self._inner.retrieve(
-            question, principal, visual_query=visual_query, top_k=top_k
+            question, principal, visual_query=visual_query, image=image,
+            prefer_documents=prefer_documents, top_k=top_k,
         )
 
     def release_encoders(self) -> list[str]:

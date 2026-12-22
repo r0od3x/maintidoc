@@ -63,7 +63,10 @@ class FakeRetriever:
         self.bundle = bundle if bundle is not None else _bundle()
         self.calls = 0
 
-    def retrieve(self, question, principal, *, visual_query=None, top_k=8):
+    def retrieve(
+        self, question, principal, *, visual_query=None, image=None,
+        prefer_documents=None, top_k=8,
+    ):
         self.calls += 1
         return RetrievalResult(bundle=self.bundle, candidates=[], trace=RetrievalTrace())
 

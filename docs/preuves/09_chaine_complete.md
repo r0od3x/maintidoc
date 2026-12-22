@@ -1,0 +1,274 @@
+# Phase 9 — La chaine complete, et trois defauts trouves en l'executant
+
+> Mesures : `python -m maintidoc.agent ask`, `pytest`, comparaison de dossiers
+> de preuves (`format_evidence`), horloge du budget interne
+
+La phase 8 s'arretait sur un constat : la chaine complete ne produisait pas de
+reponse certifiee. Cette phase la fait aboutir. Elle y parvient non pas en
+ajustant le modele, mais en corrigeant **trois defauts du code** que seule
+l'execution de bout en bout pouvait reveler — dont un qui annulait
+silencieusement le correctif cense resoudre le premier.
+
+Resultat : `status = answered`, **33 a 39 s** pour un budget de 60 s, citation
+verifiee, reproduit sur trois executions.
+
+---
+
+## 1. Le point de depart : une reponse juste, refusee a juste titre
+
+La premiere execution complete reussie (phase 8) tenait dans le budget
+— 30,4 s — et donnait une reponse factuellement exacte. Elle etait pourtant
+marquee `needs_clarification`. La cause etait dans le dossier de preuves :
+
+```
+SAN-2000-NOTE:p1:p01_text_01   1040 car.
+SAN-3000-NOTE:p1:p01_text_01   1041 car.
+SAN-2200-NOTE:p1:p01_text_01   1030 car.
+SAN-R120-NOTE:p1:p01_text_01   1029 car.
+SAN-R240-NOTE:p1:p01_text_01   1030 car.
+UPS-500-NOTE:p1:p01_text_01     330 car.
+```
+
+Six « Note technique » appartenant a **six equipements differents** — cinq
+baies et un onduleur — pour une question portant sur une seule machine. Le
+generateur a refuse de certifier. Il avait raison : on ne confirme pas la
+temperature d'un controleur en citant le manuel d'une autre baie.
+
+Le defaut n'etait donc ni dans la generation ni dans la verification, mais
+dans la **recherche**. BM25 apparie « voyant orange fixe » dans toutes les
+notes, et les fragments de famille (`san`, `lab`) sont communs a tous les
+modeles : seul le numero distingue.
+
+---
+
+## 2. Defaut 17 — un tri qui ne triait rien
+
+### 2.1 Le correctif
+
+`detect_model()` ([equipment.py](../../src/maintidoc/retrieval/equipment.py))
+reconnait le modele cite, puis `retrieve(prefer_documents=...)` remonte ses
+documents. Deux choix se justifient :
+
+- **Les codes sont deduits du corpus indexe**, pas ecrits a la main : ajouter
+  un equipement au corpus suffit, la couche de service ne depend pas du
+  generateur synthetique, qui est un outil de developpement.
+- **Un code n'est retenu que si tous ses fragments sont presents**, et
+  seulement s'il est unique. « une baie SAN » ne prefere rien ; « entre le SAN
+  2000 et le SAN 3000 » non plus. Ne rien preferer vaut mieux que preferer le
+  mauvais equipement.
+
+Le tri est **stable et conservatif** : il remonte, il ne jette pas. Si la
+detection se trompe, le reste du dossier est toujours la, en dessous.
+
+### 2.2 Le defaut
+
+La premiere version lisait `getattr(candidate, "document_id", "")`. Or le
+document est porte par `candidate.hit`, pas par le candidat fusionne. La cle
+valait donc `""` pour **tous** les candidats, le tri etait constant, et il ne
+faisait rien.
+
+Sans erreur. Sans trace. Avec l'apparence exacte du fonctionnement.
+
+C'est la troisieme fois dans ce projet qu'un correctif a l'air de marcher
+parce que rien ne proteste : le code de retour 0 venait du shell (phase 2), le
+200 HTTP venait du serveur et non de l'application (phase 7, defaut 15), et
+ici la valeur par defaut d'un `getattr` venait masquer un champ inexistant. La
+lecon se repete : **une valeur de repli transforme une erreur de structure en
+silence**. Le champ est desormais adresse directement, sans repli — si la
+structure change, cela casse bruyamment.
+
+### 2.3 Preuve
+
+Le test de non-regression echoue sur la version fautive et passe sur la
+version corrigee :
+
+```
+$ pytest tests/test_phase9_equipement.py -q          # version corrigee
+7 passed
+
+$ pytest tests/test_phase9_equipement.py -q          # defaut reintroduit
+E  AssertionError: assert 'SAN-2000-NOTE' == 'SAN-3000-NOTE'
+1 failed, 6 passed
+```
+
+Effet mesure sur le dossier de preuves, meme question :
+
+| | Sans preference | Avec `SAN-2000` |
+|---|---|---|
+| Equipements cites | **6 differents** | **1 seul** |
+| Caracteres de prompt | 6486 | **4473** |
+| Elements | 6 | 6 |
+
+Le dossier est a la fois plus juste **et plus court** : les cinq notes des
+equipements voisins laissent la place au manuel, a la procedure et a la fiche
+d'alarmes du bon modele.
+
+---
+
+## 3. Defaut 18 — la reference recopiee en double
+
+Le dossier etant corrige, la chaine a rendu une reponse exacte, sourcee sur
+six elements du bon equipement… et la verification a rejete **les six**
+citations :
+
+```
+Avertissement : Citation non recuperee ou inventee : SAN-2000-NOTE:p1:p01_text_01:p1:p01_text_01
+Avertissement : Citation non recuperee ou inventee : SAN-2000-MANU:p2:p02_fig_01_ocr:p2:p02_fig_01_ocr
+  (… les six …)
+```
+
+La page et l'element apparaissent **deux fois**. Le modele remplissait
+`document_id` avec la reference entiere tout en renseignant aussi `page` et
+`element_id` ; la propriete `ref` reconstruisait alors
+`document_id:pN:element_id` par-dessus une reference deja complete.
+
+Le point important n'est pas le bug, c'est **ou il etait interdit**. Le prompt
+`answer_v1.yaml` contenait deja cette consigne, explicite, avec un exemple
+chiffre :
+
+> « N'ecris jamais la reference complete dans document_id — ce champ ne
+> contient ni « : » ni numero de page. »
+
+Le 3B l'a ignoree. **Une regle garantie par le seul prompt n'est pas
+garantie.** Le rattrapage est donc passe dans le code, par un validateur qui
+redecoupe une reference collee.
+
+Ce rattrapage **normalise une forme, il n'authentifie rien** : la reference
+obtenue est ensuite confrontee comme avant au dossier de preuves, donc une
+citation reellement inventee reste rejetee. Un test fixe explicitement cette
+frontiere (`test_recovery_authenticates_nothing`) pour que personne ne prenne
+ce validateur pour un controle de securite.
+
+---
+
+## 4. Defaut 19 — demander une precision sans dire laquelle
+
+Une fois les citations valides, le statut restait `needs_clarification`, et la
+sortie affichait :
+
+```
+Issue : needs_clarification
+```
+
+Rien d'autre. Le contrat `AnswerV1` **impose** pourtant une
+`clarification_question` non vide pour ce statut : elle etait produite,
+validee, puis jetee par `finish()`, qui ecrivait `detail: ""` quel que soit le
+statut. L'assistant demandait une precision sans jamais dire laquelle.
+
+Corrige, l'affichage devient :
+
+```
+Issue : needs_clarification Quelle est la signification specifique du voyant
+orange sur le SAN-LAB 2000 ?
+```
+
+Ce qui rend visible un **quatrieme probleme, celui-la non corrigeable par le
+code** : le 3B reformule la question qu'on vient de lui poser. Le correctif
+n'a pas repare la clarification, il a rendu son inanite lisible. C'est
+exactement ce qu'on attend d'un correctif d'affichage.
+
+---
+
+## 5. Defaut 11 corrige : le 7B certifie
+
+La phase 8 concluait « le 3B ne certifie pas, le 7B ne se charge pas ». La
+seconde moitie est **fausse**, et l'enonce exact importe.
+
+Le 7B ne plantait pas a cause de sa taille seule, mais parce que **BGE-M3
+etait co-resident** : 6,0 Go de modele plus l'inference CPU de l'encodeur
+dense ne tiennent pas sous une limite de validation de 19,8 Go. Or la mesure
+de la phase 6 avait etabli que la branche lexicale seule est competitive
+(nDCG@5 **0,533** contre 0,495 pour le dense, p95 **4,6 ms** contre 751 ms).
+
+Avec `--no-dense`, BGE-M3 n'est jamais charge. Le 7B a donc la place.
+
+| Configuration | Statut | Budget | Citations |
+|---|---|---|---|
+| 3B, BM25 seul | `needs_clarification` | 74,1 s | 6, verifiees |
+| **7B, BM25 seul** | **`answered`** | **38,9 s** | **1, verifiee** |
+| 7B, reprise 1 | `answered` | 34,5 s | 1, verifiee |
+| 7B, reprise 2 | `answered` | 33,0 s | 1, verifiee |
+
+Le 7B est **plus rapide que le 3B** sur cette chaine, ce qui surprend jusqu'a
+ce qu'on lise les sorties : le 3B produit une reponse hesitante avec deux
+incertitudes et six citations, le 7B une reponse breve et tranchee avec une
+seule citation. Le cout est dans les jetons generes, pas dans la taille du
+modele.
+
+Reponse finale du 7B :
+
+> Le voyant orange fixe sur le SAN-LAB 2000 signifie un avertissement
+> thermique sur le controleur A. Cette signification est specifique a ce
+> modele et ne doit pas etre appliquee a d'autres equipements.
+>
+> source : `SAN-2000-NOTE:p1:p01_text_01`
+
+### 5.1 Ce qui reste hors budget : le chargement a froid
+
+| Cas | Chargement | Budget interne | Statut |
+|---|---|---|---|
+| Modele resident | 1,2–1,5 s | 33,0–38,9 s | `answered` |
+| **A froid, sans `--warmup`** | 67,5 s **dans** le budget | **60,4 s — depasse** | `budget_exceeded` |
+
+Le chargement se fait depuis `D:`, qui est le **disque mecanique** — 67,5 s
+pour 6,0 Go. `--warmup` sort ce chargement du budget, ce qui est la bonne
+comptabilite (charger un modele n'est pas traiter une question) et ce que fait
+un deploiement reel, ou le modele est resident dans un service.
+
+**Enonce honnete : la chaine tient le budget de 60 s de la section 9 du cahier
+des charges sur un modele resident ; elle ne le tient pas sur une premiere
+question a froid.**
+
+---
+
+## 6. Parcours verifie
+
+```
+check_access
+  -> retrieve (tour 1)
+  -> equipement reconnu: SAN-2000
+  -> compose
+  -> verify: answered
+
+Budgets : mcp_calls 0/3 · model_calls 1/6 · retrieval_rounds 1 · 33,0 s / 60 s
+```
+
+Conforme aux trois plafonds de la section 9 : 3 appels MCP, 6 appels modele,
+60 secondes.
+
+---
+
+## 7. Etat des tests
+
+```
+336 passed, 34 deselected
+```
+
+Dont, pour cette phase :
+
+| Fichier | Tests | Ce qu'il protege |
+|---|---|---|
+| `test_phase9_injection.py` | 5 | un document ne sort pas de son encadrement |
+| `test_phase9_equipement.py` | 7 | la preference trie reellement, et ne jette rien |
+| `test_phase9_citations.py` | 6 | la reference collee, et la question de clarification |
+
+Non-regression prouvee par reintroduction du defaut pour les 5 tests
+d'injection et pour le defaut 17.
+
+---
+
+## 8. Ce que cette phase n'a pas resolu
+
+| Limite | Nature |
+|---|---|
+| Chargement a froid hors budget | materiel (modeles sur disque mecanique) |
+| Branche dense inutilisable avec le 7B | materiel (limite de validation 19,8 Go) |
+| Le 3B ne certifie pas | qualite de modele |
+| Branche visuelle au niveau du hasard (defaut 8) | CLIP inadapte au trait technique |
+| Reordonnanceur nuisible (defaut 9) | mesure etablie, branche desactivee |
+| Sensibilite a la formulation (defaut 13) | mecanisme non diagnostique |
+
+La preference d'equipement **ne survit pas** au reordonnanceur cross-encodeur,
+qui retrie par score. C'est sans consequence ici puisqu'il est desactive par
+defaut sur mesure, mais c'est note dans le code : le reactiver demanderait
+d'injecter la preference dans le score, pas en amont.

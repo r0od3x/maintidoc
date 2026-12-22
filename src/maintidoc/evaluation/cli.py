@@ -49,7 +49,7 @@ def cmd_retrieval(args: argparse.Namespace) -> int:
     store = VectorStore.local(args.derived / "qdrant")
     retriever = Retriever(
         store,
-        text_embedder=build_text_embedder(settings),
+        text_embedder=None if args.no_dense else build_text_embedder(settings),
         visual_encoder=None if args.no_visual else build_visual_encoder(settings),
         lexical=Bm25Index.build(elements),
         reranker=build_reranker(settings) if args.rerank else NoReranker(),
@@ -98,6 +98,11 @@ def build_parser() -> argparse.ArgumentParser:
     retrieval.add_argument("--rerank", action="store_true")
     retrieval.add_argument("--no-visual", action="store_true")
     retrieval.add_argument("--top-k", type=int, default=10)
+    # Sans branche dense, la recherche n'a plus besoin d'aucun encodeur
+    # neuronal : BM25 est purement lexical. Sur cette machine c'est ce qui
+    # decide si la chaine complete tient dans le budget, puisque BGE-M3 et le
+    # modele de generation ne peuvent pas coexister.
+    retrieval.add_argument("--no-dense", action="store_true")
     # Le dossier de preuves borne le prompt, donc la latence : c'est le seul
     # levier logiciel contre le mur de la generation. Le faire varier permet
     # de mesurer ce que coute chaque millier de caracteres en rappel.

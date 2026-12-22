@@ -39,6 +39,7 @@ from maintidoc.retrieval import (
     build_text_embedder,
     build_visual_encoder,
 )
+from maintidoc.retrieval.equipment import document_codes
 from maintidoc.security.audit import AuditEvent, AuditLog
 from maintidoc.security.audit import configure as configure_audit
 from maintidoc.security.identity import IdentityError, TokenIssuer, resolve_principal
@@ -198,6 +199,9 @@ def cmd_ask(args: argparse.Namespace) -> int:
     graph = MaintiDocGraph(
         retriever, answerer, service=_service(args),
         release_encoders=not args.keep_encoders,
+        # Les codes sont deduits du corpus effectivement indexe, pas d'une
+        # liste ecrite a la main : ajouter un equipement au corpus suffit.
+        equipment_codes=document_codes(element.document_id for element in elements),
     )
 
     state = initial_state(

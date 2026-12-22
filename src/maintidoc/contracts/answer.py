@@ -37,6 +37,53 @@ class Citation(BaseModel):
     page: int = Field(ge=1)
     element_id: str = Field(min_length=1)
 
+    @model_validator(mode="before")
+    @classmethod
+    def _split_a_pasted_ref(cls, data: Any) -> Any:
+        """Rattraper la reference complete recopiee dans `document_id`.
+
+        Defaut 18, trouve en executant la chaine complete. Le modele 3B
+        repondait `document_id = "SAN-2000-NOTE:p1:p01_text_01"` tout en
+        remplissant aussi `page` et `element_id`. La propriete `ref`
+        reconstruisait alors
+        `SAN-2000-NOTE:p1:p01_text_01:p1:p01_text_01`, que la verification
+        structurelle ne retrouvait evidemment pas dans le dossier de preuves :
+        les SIX citations etaient rejetees comme « non recuperee ou
+        inventee », et une reponse pourtant juste et correctement sourcee
+        tombait en `needs_clarification`.
+
+        Le prompt interdisait deja ce comportement, explicitement et avec un
+        exemple (`answer_v1.yaml`). Le 3B l'a ignore quand meme : une regle
+        garantie par le seul prompt n'est pas garantie. On la fait donc
+        respecter par le code.
+
+        Ce rattrapage ne cree aucun laxisme : il **normalise la forme**, il
+        n'authentifie rien. La reference obtenue est ensuite confrontee comme
+        avant au dossier de preuves, donc une citation reellement inventee
+        reste rejetee. On fait confiance aux morceaux de la reference plutot
+        qu'aux champs separes, parce que la reference est recopiee d'un bloc
+        depuis « REFERENCES AUTORISEES » alors que les champs separes sont,
+        eux, le lieu de l'erreur observee.
+        """
+        if not isinstance(data, dict):
+            return data
+        pasted = data.get("document_id")
+        if not isinstance(pasted, str) or ":" not in pasted:
+            return data
+        try:
+            parsed = ElementRef.parse(pasted)
+        except ValueError:
+            # Un `document_id` avec « : » mais non analysable n'est pas une
+            # reference : on le laisse echouer a la validation normale plutot
+            # que de deviner.
+            return data
+        return {
+            **data,
+            "document_id": parsed.document_id,
+            "page": parsed.page,
+            "element_id": parsed.element_id,
+        }
+
     @property
     def ref(self) -> str:
         return ElementRef(

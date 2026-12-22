@@ -65,6 +65,7 @@ class RetrievalTrace:
     selected_count: int = 0
     dropped_for_budget: int = 0
     reranker: str = "none"
+    preferred_documents: str = ""
     elapsed_ms: float = 0.0
 
 
@@ -131,6 +132,7 @@ class Retriever:
         *,
         visual_query: str | None = None,
         image: bytes | None = None,
+        prefer_documents: str | None = None,
         top_k: int = 8,
     ) -> RetrievalResult:
         started = time.perf_counter()
@@ -190,7 +192,40 @@ class Retriever:
         fused = reciprocal_rank_fusion(branches, limit=self.rerank_limit)
         trace.fused_count = len(fused)
 
-        # 4. Rerank the survivors.
+        # 4. Preferer le modele nomme, puis reordonner.
+        #
+        # Sans cela le dossier melange des equipements voisins : six « Note
+        # technique » de six machines differentes pour une question sur une
+        # seule. Le generateur refuse alors de certifier, a juste titre. Le tri
+        # est **stable** et ne jette rien : il remonte ce qui parle du bon
+        # equipement, et conserve le reste au-dessous, au cas ou la detection
+        # se tromperait.
+        # Attention : le document est porte par `candidate.hit`, pas par le
+        # candidat fusionne. Une premiere version lisait
+        # `getattr(candidate, "document_id", "")` ; le defaut valait donc ""
+        # pour tout le monde, la cle de tri etait constante et le tri ne
+        # faisait **rien**, sans la moindre erreur. On adresse desormais le
+        # champ reel, sans valeur de repli : si la structure change, cela
+        # casse bruyamment au lieu de redevenir silencieusement inoperant.
+        #
+        # Portee : la preference ne survit qu'au reordonnancement neutre
+        # (`NoReranker`), qui conserve l'ordre. Le cross-encodeur retrie par
+        # score et efface donc ce classement. Cela reste acceptable ici parce
+        # que la mesure de la phase 6 a montre le reranker nuisible sur ce
+        # corpus (succes@5 0,933 -> 0,833, p95 x87) et qu'il est desactive par
+        # defaut ; si on le reactivait, il faudrait injecter la preference
+        # dans son score plutot qu'en amont.
+        if prefer_documents:
+            fused = sorted(
+                fused,
+                key=lambda candidate: not candidate.hit.document_id.startswith(
+                    prefer_documents
+                ),
+            )
+            for position, candidate in enumerate(fused, start=1):
+                candidate.rank = position
+            trace.preferred_documents = prefer_documents
+
         reranked = self.reranker.rerank(question, fused, limit=top_k)
         trace.reranked_count = len(reranked)
 

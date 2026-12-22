@@ -31,6 +31,7 @@ from maintidoc.retrieval import (
     build_text_embedder,
     build_visual_encoder,
 )
+from maintidoc.retrieval.equipment import detect_model, document_codes
 
 #: Ce que l'interface sait faire sans modele de generation.
 MODE_RECHERCHE = "recherche"
@@ -90,6 +91,10 @@ class Pipeline:
     store: VectorStore
     readiness: Readiness
     answerer: Any | None = None
+    #: Les codes d'equipement du corpus indexe, pour reconnaitre le modele
+    #: cite dans la question (defaut 17). Vides, aucune preference n'est
+    #: appliquee et la recherche se comporte comme avant.
+    equipment_codes: frozenset[str] = frozenset()
 
     def close(self) -> None:
         self.store.close()
@@ -198,6 +203,9 @@ def build_pipeline(
         store=store,
         readiness=readiness,
         answerer=answerer,
+        equipment_codes=frozenset(
+            document_codes(element.document_id for element in elements)
+        ),
     )
 
 
@@ -244,7 +252,17 @@ def search(
     image: bytes | None = None,
     top_k: int = 8,
 ):
-    """Une recherche, photo comprise (§14.1)."""
+    """Une recherche, photo comprise (§14.1).
+
+    La preference d'equipement est appliquee comme dans l'agent : sans elle,
+    une question sur une baie precise rapportait les notes techniques de cinq
+    machines voisines (defaut 17). `detect_model` ne rend un code que s'il est
+    sans ambiguite, donc une question generale est traitee comme avant.
+    """
     return pipeline.retriever.retrieve(
-        question, principal, image=image, top_k=top_k
+        question,
+        principal,
+        image=image,
+        prefer_documents=detect_model(question, pipeline.equipment_codes),
+        top_k=top_k,
     )

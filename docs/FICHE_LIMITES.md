@@ -226,19 +226,31 @@ phase 2, ou un `exit code 0` venait du shell et non du programme.
 
 ## 7. Defauts ouverts — recapitulatif
 
-| # | Defaut | Section |
-|---|---|---|
-| 6 | la verification de dimension s'execute apres le chargement du modele | — |
-| 7 | la divergence de backend scinde silencieusement le corpus | — |
-| 8 | branche visuelle au niveau du hasard | 3.2 |
-| 9 | reordonnanceur nuisible, 87x plus lent | 3.1 |
-| 10 | approbation en attente perdue au redemarrage | 5 |
-| 11 | le 3B ne certifie pas, le 7B ne se charge pas | 2.1 |
-| 12 | les erreurs MCP renvoient `isError: false` | 5 |
-| 13 | rappel sensible a la formulation | 3.3 |
-| 14 | `maintenance` est un groupe parapluie | 5 |
-| 15 | index local limite a un seul processus | 3.4 |
-| 16 | fichier d'echange insuffisant sous le reordonnanceur | 2.3 |
+| # | Defaut | Etat | Section |
+|---|---|---|---|
+| 6 | la verification de dimension s'execute apres le chargement du modele | ✅ corrige | — |
+| 7 | la divergence de backend scinde silencieusement le corpus | ouvert | — |
+| 8 | branche visuelle au niveau du hasard | ouvert — cause : CLIP inadapte au trait technique | 3.2 |
+| 9 | reordonnanceur nuisible, 87x plus lent | ouvert, branche desactivee | 3.1 |
+| 10 | approbation en attente perdue au redemarrage | partiel — repli explicite, dependance absente | 5 |
+| 11 | ~~le 3B ne certifie pas, le 7B ne se charge pas~~ | ✅ **enonce faux** : le 7B certifie sans la branche dense | [09](preuves/09_chaine_complete.md) §5 |
+| 12 | les erreurs MCP renvoient `isError: false` | ✅ corrige | 5 |
+| 13 | rappel sensible a la formulation | ouvert, mecanisme non diagnostique | 3.3 |
+| 14 | `maintenance` est un groupe parapluie | ouvert, par conception du corpus | 5 |
+| 15 | index local limite a un seul processus | ouvert — virtualisation BIOS requise | 3.4 |
+| 16 | fichier d'echange insuffisant sous le reordonnanceur | ouvert — **redemarrage requis**, registre deja juste | 2.3 |
+| 17 | le tri de preference ne triait rien (`getattr` avec repli) | ✅ corrige | [09](preuves/09_chaine_complete.md) §2 |
+| 18 | reference complete recopiee dans `document_id` | ✅ corrige en code | [09](preuves/09_chaine_complete.md) §3 |
+| 19 | question de clarification jetee a l'affichage | ✅ corrige | [09](preuves/09_chaine_complete.md) §4 |
+
+Les defauts 17 a 19 ont ete trouves **en executant la chaine complete**, non en
+la relisant. Aucun n'aurait ete visible autrement : le 17 ne produisait aucune
+erreur, le 18 ressemblait a une hallucination du modele, le 19 a un silence.
+
+Correction d'enonce importante pour le defaut 11 : le 7B ne plantait pas a
+cause de sa taille, mais parce que **BGE-M3 etait co-resident**. Avec
+`--no-dense` — configuration que la mesure de la phase 6 justifie par
+ailleurs — la chaine complete rend `answered` en 33 a 39 s.
 
 ---
 
@@ -246,8 +258,10 @@ phase 2, ou un `exit code 0` venait du shell et non du programme.
 
 | Limite | Ce qu'il faut | Cout |
 |---|---|---|
-| Generation certifiante (2.1) | GPU de 12 Go minimum, ou service distant | materiel |
-| p95 de bout en bout (2.2) | meme chose, plus un prompt plus court | materiel |
+| Generation certifiante (2.1) | ✅ **levee** : 7B + branche lexicale, `answered` en 33–39 s | — |
+| Chargement a froid dans le budget | modeles sur SSD, ou service resident | 3,2 Go sur C: |
+| Branche dense **et** 7B ensemble | limite de validation > 19,8 Go (redemarrage) | redemarrage |
+| p95 de bout en bout (2.2) | GPU de 12 Go, ou prompt plus court | materiel |
 | Demonstration multiposte (3.4) | virtualisation BIOS + Qdrant serveur | 10 minutes |
 | Branche visuelle (3.2) | des figures reellement distinctes | regeneration du corpus |
 | Fine-tuning (4) | un corpus reel, non genere par gabarit | collecte |

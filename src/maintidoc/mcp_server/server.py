@@ -84,6 +84,29 @@ class MaintenanceToolRouter:
         return TOOL_DEFINITIONS
 
     def call(self, name: str, arguments: dict[str, Any]) -> str:
+        """Le corps de la reponse, sans son statut.
+
+        Conservee pour les appelants qui ne lisent que la charge utile ;
+        `call_with_status` est la forme complete.
+        """
+        return self.call_with_status(name, arguments)[0]
+
+    def call_with_status(
+        self, name: str, arguments: dict[str, Any]
+    ) -> tuple[str, bool]:
+        """Rend (corps JSON, est_une_erreur).
+
+        Le statut est separe du corps parce que le protocole MCP a un drapeau
+        pour cela, `isError`, et que le serveur le laissait a `false` meme pour
+        un refus (defaut 12). Un client ne pouvait donc pas distinguer « voici
+        l'historique » de « acces refuse » autrement qu'en devinant la presence
+        d'une cle `error` dans le JSON — c'est-a-dire en dependant d'une forme
+        de charge utile plutot que du protocole.
+
+        Le refus reste rendu comme **donnee** : l'agent doit pouvoir le lire et
+        reagir, et non recevoir une exception de transport. Les deux exigences
+        sont compatibles : `CallToolResult` porte un contenu *et* un drapeau.
+        """
         try:
             handler = {
                 "get_equipment_history": self._history,
@@ -91,16 +114,16 @@ class MaintenanceToolRouter:
                 "create_ticket": self._create,
             }[name]
         except KeyError:
-            return json.dumps({"error": f"Outil inconnu : {name}"}, ensure_ascii=False)
+            body = json.dumps({"error": f"Outil inconnu : {name}"}, ensure_ascii=False)
+            return body, True
 
         try:
-            return json.dumps(handler(arguments), ensure_ascii=False, indent=2)
+            return json.dumps(handler(arguments), ensure_ascii=False, indent=2), False
         except (ToolError, ApprovalError) as exc:
-            # A refusal is a normal result, reported as data rather than as a
-            # crash, so the agent can react without the transport failing.
-            return json.dumps(
+            body = json.dumps(
                 {"error": str(exc), "tool": name}, ensure_ascii=False, indent=2
             )
+            return body, True
 
     def _history(self, arguments: dict[str, Any]) -> dict[str, Any]:
         interventions = self.service.get_equipment_history(
@@ -147,7 +170,7 @@ class MaintenanceToolRouter:
 def build_mcp_server(service: MaintenanceService, *, user_id: str):
     """Wrap the router in a real MCP server (stdio transport)."""
     from mcp.server import Server
-    from mcp.types import TextContent, Tool
+    from mcp.types import CallToolResult, TextContent, Tool
 
     router = MaintenanceToolRouter(service, user_id=user_id)
     server = Server("maintidoc-maintenance")
@@ -164,7 +187,12 @@ def build_mcp_server(service: MaintenanceService, *, user_id: str):
         ]
 
     @server.call_tool()
-    async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
-        return [TextContent(type="text", text=router.call(name, arguments or {}))]
+    async def call_tool(name: str, arguments: dict[str, Any]) -> CallToolResult:
+        body, failed = router.call_with_status(name, arguments or {})
+        # Rendre un `CallToolResult` plutot qu'une liste de contenus : le SDK
+        # traite une liste comme un succes et laisse `isError` a false.
+        return CallToolResult(
+            content=[TextContent(type="text", text=body)], isError=failed
+        )
 
     return server

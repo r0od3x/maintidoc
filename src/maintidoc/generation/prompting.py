@@ -21,6 +21,7 @@ from maintidoc.contracts import Evidence, EvidenceBundle, answer_json_schema
 from maintidoc.generation.client import GenerationRequest
 from maintidoc.ingestion.store import ContentStore
 from maintidoc.prompts import PromptTemplate, load_prompt
+from maintidoc.security.injection import neutralise
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,14 +33,25 @@ class PreparedPrompt:
 
 
 def format_evidence(items: tuple[Evidence, ...]) -> str:
-    """One labelled block per element, excerpt verbatim."""
+    """Un bloc etiquete par element, l'extrait **encadre** comme du contenu.
+
+    L'extrait etait auparavant insere tel quel sous son en-tete : une
+    instruction glissee dans un document arrivait donc au modele avec
+    exactement l'apparence du reste du prompt. La phase 5 avait ecrit
+    `neutralise()` — la defense qui tient, parce qu'elle ne depend pas de
+    reconnaitre l'attaque — mais ne l'avait jamais branchee.
+
+    Encadrer ne supprime pas l'instruction : elle reste presente, etiquetee
+    comme citation. C'est voulu. Reecrire le document fausserait les citations
+    que la verification doit pouvoir retrouver mot pour mot.
+    """
     blocks: list[str] = []
     for item in items:
         header = f"[SOURCE {item.ref} | page {item.page} | {item.modality.value}]"
         if item.image_uri:
             header += " (image jointe)"
         body = (item.excerpt or "").strip() or "(aucun texte : voir l'image jointe)"
-        blocks.append(f"{header}\n{body}")
+        blocks.append(f"{header}\n{neutralise(body, ref=item.ref)}")
     return "\n\n".join(blocks)
 
 

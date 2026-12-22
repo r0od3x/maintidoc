@@ -69,6 +69,26 @@ def cmd_build(args: argparse.Namespace) -> int:
         print("Corpus derive vide : lancer `python -m maintidoc.ingestion ingest`.")
         return 1
 
+    # Defaut 6 : verifier avant de charger, pas apres.
+    #
+    # Le controle de dimension vivait dans `ensure_collection`, donc apres le
+    # chargement des modeles : changer d'encodeur faisait payer une minute de
+    # chargement pour s'entendre dire qu'une reindexation etait necessaire. Le
+    # journal des runs connait deja le modele indexe ; comparer deux chaines ne
+    # coute rien et dit la meme chose plus tot.
+    if not args.recreate:
+        previous = _journal(args).latest()
+        if previous is not None:
+            expected = "hash-text" if args.fake else settings.embedding_model
+            if previous.text_model and previous.text_model != expected:
+                print(
+                    f"Index construit avec {previous.text_model}, configuration "
+                    f"actuelle {expected}.\n"
+                    "Changer d'encodeur impose une reindexation : relancer avec "
+                    "--recreate.",
+                )
+                return 2
+
     print(f"Chargement des modeles ({'factices' if args.fake else 'reels'})...")
     text_embedder = build_text_embedder(settings, fake=args.fake)
     visual_encoder = None if args.no_visual else build_visual_encoder(settings, fake=args.fake)

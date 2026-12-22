@@ -117,35 +117,103 @@ def front_panel_png(model: EquipmentModel, rng: random.Random) -> bytes:
 
 
 def draw_topology(model: EquipmentModel):
-    """Vector schematic: no embedded image, so the extractor must render it."""
+    """Schema vectoriel distinct par modele, **sans aucun texte** : defaut 8.
+
+    Deux pieges successifs, tous deux dus a `vector_region_above`, qui delimite
+    une figure vectorielle entre sa legende et le bloc de texte le plus proche
+    au-dessus :
+
+    1. Du texte **en bas** de la figure devient ce bloc : la region tombe sous
+       `MIN_RENDER_HEIGHT` et la legende reste orpheline. Mesure : 15 figures
+       sur 46 disparues du corpus.
+    2. Du texte **en haut** de la figure devient le plafond : la region rendue
+       se reduit a la bande inferieure, sous les etiquettes. Mesure : les
+       figures s'extraient toutes, mais trois procedures SAN rendent une image
+       **identique au bit pres** (1158x195), parce que le seul contenu qui les
+       distinguait avait ete recadre hors de l'image.
+
+    La seule issue est de ne mettre **aucun texte** dans la figure. Le plafond
+    devient alors la prose au-dessus, la figure entiere est rendue, et c'est la
+    **geometrie** qui porte la distinction : nombre de blocs, disposition selon
+    la famille, et une signature de graduations derivee du modele. Les noms de
+    composants restent dans la legende et dans le corps du document, ou l'index
+    textuel les trouve de toute facon.
+    """
+
+    components = list(model.components) or [model.label]
+    count = max(2, min(len(components), 4))
+    is_series = model.family == "onduleur"
+    accent = (0.15, 0.30, 0.55) if model.family == "san" else (0.55, 0.30, 0.10)
+    # Signature stable par modele : deux chiffres tires du libelle, sans
+    # hasard, pour que deux modeles de meme famille et de meme nombre de
+    # composants ne dessinent pas la meme chose.
+    digest = sum(ord(c) for c in model.label)
+    ticks = 3 + digest % 5
+    notch = 0.10 + (digest % 7) * 0.03
 
     def _draw(page: pymupdf.Page, rect: pymupdf.Rect) -> None:
         width, height = rect.width, rect.height
-        left = pymupdf.Rect(
-            rect.x0 + 10, rect.y0 + height * 0.18, rect.x0 + width * 0.26, rect.y0 + height * 0.46
-        )
-        right = pymupdf.Rect(
-            rect.x1 - width * 0.26, rect.y0 + height * 0.18, rect.x1 - 10, rect.y0 + height * 0.46
-        )
-        centre = pymupdf.Rect(
-            rect.x0 + width * 0.37, rect.y0 + height * 0.58, rect.x1 - width * 0.37, rect.y1 - 12
-        )
-        for box, label in ((left, "Chemin A"), (right, "Chemin B"), (centre, model.label)):
-            page.draw_rect(box, color=(0.15, 0.15, 0.2), width=1.1)
-            page.insert_text((box.x0 + 8, box.y0 + 16), label, fontsize=8)
-        for box in (left, right):
+        page.draw_rect(rect, color=(0.80, 0.80, 0.85), width=0.6)
+
+        # Bande de graduations : la signature du modele, purement graphique.
+        for index in range(ticks):
+            x = rect.x0 + 14 + index * (width - 28) / max(ticks - 1, 1)
             page.draw_line(
-                pymupdf.Point((box.x0 + box.x1) / 2, box.y1),
-                pymupdf.Point((centre.x0 + centre.x1) / 2, centre.y0),
-                color=(0.25, 0.25, 0.3),
-                width=0.9,
+                pymupdf.Point(x, rect.y0 + 6),
+                pymupdf.Point(x, rect.y0 + 6 + height * notch),
+                color=accent, width=1.1,
             )
-        page.draw_line(
-            pymupdf.Point(rect.x0 + 10, rect.y0 + 8),
-            pymupdf.Point(rect.x1 - 10, rect.y0 + 8),
-            color=(0.7, 0.7, 0.75),
-            width=0.6,
-        )
+
+        top = rect.y0 + height * 0.30
+        slot = (width - 24.0) / count
+        boxes = [
+            pymupdf.Rect(
+                rect.x0 + 12 + i * slot + 4, top,
+                rect.x0 + 12 + (i + 1) * slot - 4, top + height * 0.26,
+            )
+            for i in range(count)
+        ]
+        for index, box in enumerate(boxes):
+            page.draw_rect(box, color=accent, width=1.3)
+            # Un bloc sur deux porte une barre interne : la trame change avec
+            # le nombre de composants.
+            if index % 2 == 0:
+                page.draw_line(
+                    pymupdf.Point(box.x0 + 3, (box.y0 + box.y1) / 2),
+                    pymupdf.Point(box.x1 - 3, (box.y0 + box.y1) / 2),
+                    color=accent, width=0.7,
+                )
+
+        if is_series:
+            for first, second in zip(boxes, boxes[1:], strict=False):
+                mid = (first.y0 + first.y1) / 2
+                page.draw_line(
+                    pymupdf.Point(first.x1, mid), pymupdf.Point(second.x0, mid),
+                    color=accent, width=1.0,
+                )
+            rail = rect.y1 - height * 0.16
+            page.draw_line(
+                pymupdf.Point(rect.x0 + 12, rail), pymupdf.Point(rect.x1 - 12, rail),
+                color=(0.35, 0.35, 0.40), width=0.9,
+            )
+            for box in boxes:
+                page.draw_line(
+                    pymupdf.Point((box.x0 + box.x1) / 2, box.y1),
+                    pymupdf.Point((box.x0 + box.x1) / 2, rail),
+                    color=(0.35, 0.35, 0.40), width=0.7,
+                )
+        else:
+            hub = pymupdf.Rect(
+                rect.x0 + width * 0.34, rect.y1 - height * 0.26,
+                rect.x1 - width * 0.34, rect.y1 - height * 0.08,
+            )
+            page.draw_rect(hub, color=accent, width=1.5)
+            for box in boxes:
+                page.draw_line(
+                    pymupdf.Point((box.x0 + box.x1) / 2, box.y1),
+                    pymupdf.Point((hub.x0 + hub.x1) / 2, hub.y0),
+                    color=(0.35, 0.35, 0.40), width=0.8,
+                )
 
     return _draw
 
