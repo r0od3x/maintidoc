@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 from maintidoc.config import CORPUS_DIR, get_settings
@@ -29,12 +30,22 @@ from maintidoc.retrieval.store import Space, VectorStore, access_filter
 DEFAULT_DERIVED = CORPUS_DIR / "derived"
 
 
-def _vector_store(args: argparse.Namespace) -> VectorStore:
+def _vector_store(
+    args: argparse.Namespace, *, purge: Sequence[Space] = ()
+) -> VectorStore:
+    """`purge` applies to local mode only.
+
+    A real Qdrant server deletes a collection's storage when asked; the
+    embedded local mode does not, so only there does the storage have to be
+    removed by hand before the client opens it.
+    """
     settings = get_settings()
     if args.qdrant_url:
         return VectorStore.remote(args.qdrant_url)
     if settings.qdrant_local:
-        return VectorStore.local(args.qdrant_path or (args.derived / "qdrant"))
+        return VectorStore.local(
+            args.qdrant_path or (args.derived / "qdrant"), purge=purge
+        )
     return VectorStore.remote(settings.qdrant_url)
 
 
@@ -62,7 +73,17 @@ def cmd_build(args: argparse.Namespace) -> int:
     text_embedder = build_text_embedder(settings, fake=args.fake)
     visual_encoder = None if args.no_visual else build_visual_encoder(settings, fake=args.fake)
 
-    store = _vector_store(args)
+    # `--recreate` means the collections are rebuilt from scratch, so their
+    # storage is removed before the client opens it. Only the spaces this run
+    # actually rebuilds are purged: `--recreate --no-visual` must not discard
+    # a visual index it is not going to replace.
+    purge: list[Space] = []
+    if args.recreate:
+        purge.append(Space.TEXT)
+        if visual_encoder is not None:
+            purge.append(Space.VISUAL)
+
+    store = _vector_store(args, purge=purge)
     indexer = Indexer(
         store,
         text_embedder=text_embedder,

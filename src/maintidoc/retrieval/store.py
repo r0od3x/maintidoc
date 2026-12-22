@@ -15,6 +15,7 @@ existence and relevance of a document.
 
 from __future__ import annotations
 
+import shutil
 import warnings
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -128,6 +129,25 @@ def access_filter(
     return models.Filter(must=conditions) if conditions else None
 
 
+def _purge_local_collection(root: Path, space: Space) -> None:
+    """Delete a local collection's storage from disk.
+
+    `delete_collection()` is not enough in local mode. It drops the collection
+    from `meta.json` but leaves `collection/<name>/storage.sqlite` where it
+    was. Re-creating with a different dimension then produces a collection
+    whose metadata says 1024 while its storage still holds 64-dimensional
+    points; the next load builds an array from both and raises
+    `inhomogeneous shape`, after which **the index cannot be opened at all**.
+
+    That made `--recreate` worse than useless: `ensure_collection` refuses a
+    dimension change and names `--recreate` as the remedy, so the message sent
+    you to the one command that destroyed the index it was protecting.
+    """
+    directory = root / "collection" / space.collection
+    if directory.exists():
+        shutil.rmtree(directory)
+
+
 class VectorStore:
     """Thin wrapper over Qdrant for the two MaintiDoc collections."""
 
@@ -135,9 +155,16 @@ class VectorStore:
         self.client = client
 
     @classmethod
-    def local(cls, path: Path) -> VectorStore:
-        """On-disk local Qdrant. No server, same engine."""
+    def local(cls, path: Path, *, purge: Sequence[Space] = ()) -> VectorStore:
+        """On-disk local Qdrant. No server, same engine.
+
+        `purge` removes a collection's storage **before** the client opens it,
+        which is the only moment at which it can be removed: the client holds
+        `storage.sqlite` open, and Windows will not unlink an open file.
+        """
         path.mkdir(parents=True, exist_ok=True)
+        for space in purge:
+            _purge_local_collection(path, space)
         return cls(QdrantClient(path=str(path)))
 
     @classmethod

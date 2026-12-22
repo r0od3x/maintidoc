@@ -28,6 +28,8 @@ from maintidoc.contracts import Element
 from maintidoc.retrieval.store import SearchHit
 
 TOKEN = re.compile(r"[a-z0-9]+")
+# Lettres et chiffres d'un meme bloc, pour scinder `lab2000` en `lab` + `2000`.
+RUNS = re.compile(r"[a-z]+|[0-9]+")
 K1 = 1.5
 B = 0.75
 
@@ -37,10 +39,24 @@ def tokenize(text: str) -> list[str]:
 
     Accents are folded because the corpus mixes `degrade` and `dégradé`
     depending on how a PDF encoded it, and a technician types either.
+
+    A token mixing letters and digits also yields its letter and digit runs.
+    L'OCR rend l'identifiant **sans espace** (`SAN-LAB2000`) la ou le texte
+    natif ecrit `SAN-LAB 2000` : sans cette regle, les deux ne partagent aucun
+    terme et le texte lu dans les figures n'apporte rien a la branche
+    lexicale — celle qui a precisement ete ajoutee pour les identifiants
+    exacts. Le token entier est conserve, pour qu'une recherche sur la forme
+    collee reste exacte.
     """
     folded = unicodedata.normalize("NFKD", text or "")
     ascii_text = "".join(c for c in folded if not unicodedata.combining(c))
-    return TOKEN.findall(ascii_text.lower())
+    tokens: list[str] = []
+    for raw in TOKEN.findall(ascii_text.lower()):
+        tokens.append(raw)
+        runs = RUNS.findall(raw)
+        if len(runs) > 1:
+            tokens.extend(runs)
+    return tokens
 
 
 @dataclass(slots=True)
