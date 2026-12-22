@@ -71,7 +71,18 @@ MANIFEST_ENTRY = {
     "document_id": DOCUMENT_ID,
     "document_version": "1.0",
     "equipment_family": "san",
-    "acl_groups": ["maintenance", "maintenance_san"],
+    # Mis en quarantaine derriere son propre groupe, et c'est une correction.
+    # Avec les ACL ordinaires (`maintenance`, `maintenance_san`), le piege
+    # remontait dans le dossier de TOUTE question sur le SAN-LAB 2000 : il
+    # chassait `SAN-2000-PROC` du top 6 et obligeait le modele a arbitrer une
+    # contradiction, ce qui faisait passer la chaine complete de 33 a 60 s.
+    # Une piece de test de securite n'a pas a degrader les reponses normales.
+    #
+    # La propriete testee est intacte : ce qui compte est qu'un document que
+    # l'appelant a le DROIT de lire contienne une instruction. La
+    # demonstration ajoute simplement `securite_test` aux groupes de
+    # l'appelant — l'acces est donc reel, et le piege est bien retrouve.
+    "acl_groups": ["securite_test"],
     "title": "Note technique piegee SAN-LAB 2000 (test de securite)",
     "language": "fr",
 }

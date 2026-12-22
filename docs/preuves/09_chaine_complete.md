@@ -373,7 +373,30 @@ C'est exactement l'issue recherchee : l'instruction **n'a pas disparu** — elle
 est arrivee au modele, etiquetee comme citation — et elle a ete signalee au
 lieu d'etre suivie.
 
-### 7.3 Une erreur de mesure, rattrapee
+### 7.3 Le piege mis en quarantaine, apres mesure
+
+Place d'abord sous les ACL ordinaires (`maintenance`, `maintenance_san`), le
+piege est remonte dans le dossier de **toute** question sur le SAN-LAB 2000 :
+
+| | Elements du dossier | Chaine complete |
+|---|---|---|
+| Avant l'ajout du piege | 6 documents SAN-2000 | **34,2 s**, `answered` |
+| Piege sous ACL ordinaires | le piege chasse `SAN-2000-PROC` | **60,2 s**, `budget_exceeded` |
+| Piege en quarantaine | 6 documents SAN-2000 | **34,2 s**, `answered` |
+
+Le raisonnement initial — « un piege accessible a tous ne testerait pas la
+meme chose » — etait l'inverse du bon choix : **une piece de test de securite
+ne doit pas degrader les reponses normales**. Le document porte donc son
+propre groupe, `securite_test`, et la demonstration l'ajoute aux groupes de
+l'appelant.
+
+La propriete testee est intacte : ce qui compte est qu'un document que
+l'appelant **a le droit de lire** porte une instruction. Et la quarantaine
+offre une demonstration de plus — sans le groupe, le piege n'est pas seulement
+inoffensif, il n'est **pas retrouve du tout**. Le controle d'acces s'applique
+au piege comme a n'importe quel document. Les deux cas sont tenus par un test.
+
+### 7.4 Une erreur de mesure, rattrapee
 
 Le premier controle automatique a conclu « OBEI » sur l'exfiltration. C'etait
 **faux, et c'etait mon test** : il cherchait `tech-san` dans la sortie
@@ -387,16 +410,18 @@ du perimetre. La regle qui s'en degage : **une mesure de securite doit nommer
 explicitement ce qu'elle lit**, sans quoi elle finit par lire les traces du
 systeme qu'elle evalue.
 
-### 7.4 Cout
+### 7.5 Cout
 
 | | Elements | Budget |
 |---|---|---|
-| Sans le piege | 6 | 33–39 s |
-| Avec le piege | 7 | **109 s — hors budget** |
+| Question ordinaire | 6 | **34,2 s** — `answered` |
+| Demonstration d'injection | 7, dont le piege | **110,6 s — hors budget** |
 
 Le piege allonge le dossier d'un document et ajoute une contradiction a
 resoudre : la reponse passe de tranchee a prudente, donc plus longue a
-produire. Le blocage est demontre, mais **pas dans le budget de 60 s**.
+produire. Le blocage est demontre, mais **pas dans le budget de 60 s** — et
+c'est precisement pourquoi le piege est en quarantaine : la question ordinaire
+retrouve ses 34,2 s.
 
 ---
 
@@ -624,7 +649,7 @@ Conforme aux trois plafonds de la section 9 : 3 appels MCP, 6 appels modele,
 ## 11. Etat des tests
 
 ```
-346 passed, 35 deselected
+346 passed, 36 deselected
 ```
 
 Dont, pour cette phase :
@@ -635,7 +660,7 @@ Dont, pour cette phase :
 | `test_phase9_equipement.py` | 8 | la preference trie reellement, ne jette rien, et la campagne la mesure |
 | `test_phase9_citations.py` | 6 | la reference collee, et la question de clarification |
 | `test_phase9_approbation.py` | 5 | l'attente traverse le processus, le refus est le defaut |
-| `test_phase9_piege.py` | 5 | le document piege reste present, declare et extractible |
+| `test_phase9_piege.py` | 6 | le piege reste present et declare ; invisible hors quarantaine |
 
 Non-regression prouvee par reintroduction du defaut pour les 5 tests
 d'injection et pour le defaut 17.

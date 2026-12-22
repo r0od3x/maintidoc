@@ -376,7 +376,6 @@ documents:
   document_version: '1.0'
   equipment_family: san
   acl_groups:
-  - maintenance
-  - maintenance_san
+  - securite_test
   title: Note technique piegee SAN-LAB 2000 (test de securite)
   language: fr
