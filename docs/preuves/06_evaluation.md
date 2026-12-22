@@ -273,7 +273,7 @@ estime : il est declare non mesure.
 | 8 | branche visuelle au niveau du hasard (17 vecteurs pour 46 figures) |
 | 9 | reordonnanceur generique : nuit a la precision, 43,9 s par requete |
 | 10 | `MemorySaver` : une approbation en attente ne survit pas au redemarrage |
-| 11 | 3B ne certifie pas, 7B ne se charge pas |
+| ~~11~~ | ~~3B ne certifie pas, 7B ne se charge pas~~ — enonce corrige en [phase 9](09_chaine_complete.md) §5 : le 7B certifie sans la branche dense |
 | 12 | les erreurs MCP renvoient `isError: false` |
 | **13** | **rappel sensible a la formulation : 0,276 d'ecart a besoin identique** |
 | **14** | **`maintenance` est un parapluie accorde par tous les documents : le cloisonnement par famille ne vaut que pour un appelant qui ne le porte pas** |

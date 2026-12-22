@@ -93,8 +93,8 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 | Sortie `needs_clarification` | ✅ | 34,77 s, reponse correcte et citee |
 | Sortie `failed` (panne reelle) | ✅ | 13,05 s, arret propre et diagnostique |
 | Branche MCP `consult_history` | ✅ | 29,30 s, 1 appel MCP |
-| Sortie `answered` | 🔴 **materiel** | le 3B ne certifie pas ses reponses |
-| Sortie `draft_ticket` + reprise | 🔴 **materiel** | exige `ANSWERED` ; 7B en OOM a cote de BGE-M3 |
+| Sortie `answered` | ✅ **phase 9** | **7B + lexical : 33–39 s**, citation verifiee |
+| Sortie `draft_ticket` + reprise | ✅ **phase 9** | ticket approuve **par un second processus** |
 
 ## Phase 4 — Connecter MCP ✅
 
@@ -153,13 +153,13 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 | 8 | **Branche visuelle au niveau du hasard** sur ce corpus (figures identiques). Decision a prendre : la conserver, la ponderer, ou documenter la limite | `retrieval/retriever.py` | 6 |
 | ~~13~~ | ~~Identite declaree par l'appelant sur la chaine de recuperation~~ — **corrige** : jeton + annuaire serveur ([05_securite.md](docs/preuves/05_securite.md)) | `security/identity.py` | 5 ✅ |
 | ~~14~~ | ~~Aucune journalisation dans `src/`~~ — **corrige** : journal JSON, metadonnees seules | `security/audit.py` | 5 ✅ |
-| 12 | **Erreurs MCP hors protocole** : tout revient avec `isError: false` et un JSON `{"error"}`. Un client ne peut pas distinguer succes et refus sans lire le contenu | `mcp_server/server.py` | 5 |
-| 10 | **Point de reprise non durable** : `MemorySaver` — une approbation en attente ne survit pas a un redemarrage | `agent/graph.py` | 7 |
-| 11 | **Le 3B ne certifie pas ses reponses** : repond juste puis rend `needs_clarification` en se contredisant. Le 7B ne se charge pas a cote de BGE-M3 (OOM) | materiel | 7 |
+| ~~12~~ | ~~Erreurs MCP hors protocole~~ — **corrige** : `CallToolResult(isError=...)` | `mcp_server/server.py` | 9 ✅ |
+| ~~10~~ | ~~Point de reprise non durable~~ — **corrige** : SQLite, et `approve` tranche depuis un autre processus | `agent/checkpointing.py` | 9 ✅ |
+| ~~11~~ | ~~Le 3B ne certifie pas ; le 7B ne se charge pas~~ — **enonce faux** : le 7B ne plantait qu'a cote de BGE-M3. Avec `--no-dense`, `answered` en 33–39 s | mesure, phase 9 | 9 ✅ |
 | 9 | **Reranker generique nuit** a la precision et coute 43,9 s (> p95 30 s du §10). Cible du fine-tuning phase 6 | `retrieval/rerank.py` | 6 |
 | 4 | Comptage modele **faux** — le verificateur de citations appelait le modele par citation sans etre compte. **Corrige** au client | `agent/metering.py` | 3 ✅ |
 | ~~5~~ | ~~`--recreate` corrompait l'index~~ — `delete_collection()` laissait `storage.sqlite` en mode local ; le message du garde-fou **renvoyait vers la commande qui detruisait l'index**. **Corrige** : purge avant ouverture, **5 tests** | `retrieval/store.py` | 2 ✅ |
-| 6 | Le controle de dimension n'intervient qu'**apres** le chargement du modele : 6 min 29 perdues avant le refus | `retrieval/store.py:187` | 2 |
+| ~~6~~ | ~~Controle de dimension apres le chargement du modele~~ — **corrige** : le journal est compare avant de charger quoi que ce soit | `retrieval/cli.py` | 9 ✅ |
 
 ## Etat permanent
 

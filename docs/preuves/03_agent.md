@@ -259,6 +259,20 @@ reponses, et celui qui les certifierait ne se charge pas.** C'est une
 validation de l'hypothese materielle du §11 plus nette que la seule latence, et
 elle est mesuree des deux cotes.
 
+> **Corrige en phase 9 — lire la suite avec cette reserve.** La seconde moitie
+> de cette conclusion est fausse. Le 7B ne plantait pas a cause de sa taille,
+> mais **uniquement a cote de BGE-M3** : les deux mesures ci-dessus portent
+> toutes les deux sur une configuration ou l'encodeur dense est charge. Avec
+> `--no-dense` — que la mesure de la phase 6 justifie par ailleurs, la branche
+> lexicale faisant mieux ici — le 7B certifie ses reponses en **33 a 39 s**.
+> Voir [09_chaine_complete.md](09_chaine_complete.md) §5.
+>
+> L'erreur de raisonnement vaut d'etre nommee : les deux configurations
+> testees ne differaient que par CLIP, jamais par BGE-M3. Conclure « le 7B ne
+> coexiste pas avec les encodeurs » depuis deux mesures qui gardent toutes
+> deux le plus gros d'entre eux, c'est generaliser au-dela de ce qui a ete
+> varie.
+
 Le graphe lui-meme n'est pas en cause : son enchainement, l'interruption et la
 reprise sont verrouilles par les tests unitaires, qui les exercent sur un
 modele scripte. Ce qui manque est une execution reelle, pas une preuve de

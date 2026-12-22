@@ -104,6 +104,14 @@ L'option existe (`--warmup`), elle est **desactivee par defaut**, et son aide
 dit qu'elle tue le processus sur cette machine. A reessayer apres le
 redemarrage de la section 1.
 
+> **Revoque a son tour, en phase 9.** « Fatal en pratique ici » est vrai
+> seulement avec la branche dense. Le prechauffage ne tue le processus que
+> parce que BGE-M3 est charge en meme temps ; avec `--no-dense`, il n'y a
+> aucun encodeur a loger et le prechauffage fonctionne. C'est meme lui qui
+> rend la chaine complete possible : 67,5 s de chargement sortis du budget,
+> puis 33 a 39 s de traitement. L'aide de l'option a ete corrigee en
+> consequence. Voir [09_chaine_complete.md](09_chaine_complete.md) §5.
+
 ### 2.5 Ce que le logiciel ne peut pas acheter
 
 Le seul ordre viable est : chercher (BGE-M3 seul) → rendre BGE-M3 → charger le
@@ -118,6 +126,22 @@ lui seul a le depasser.
 **Le budget du §9 est structurellement hors d'atteinte sur cette machine** —
 non parce que la generation est lente, mais parce que le seul ordonnancement
 sur qui ne plante pas impose un chargement a froid dans la fenetre mesuree.
+
+> **Faux, et c'est la correction la plus importante de la phase 9.** La
+> conclusion repose sur sa premiere phrase : « le seul ordre viable est
+> chercher (BGE-M3 seul) → rendre BGE-M3 → charger le modele ». Cet ordre
+> n'est le seul viable que si **BGE-M3 doit etre charge**. Or la mesure de la
+> phase 6, deja disponible quand ces lignes ont ete ecrites, montrait la
+> branche lexicale meilleure ici (nDCG@5 0,533 contre 0,495 ; p95 4,6 ms
+> contre 751 ms). Sans branche dense, aucun encodeur n'est charge, le
+> prechauffage redevient possible, et le chargement sort du budget.
+>
+> Mesure : `answered` en **33,0 / 34,5 / 38,9 s**, trois executions, budget de
+> 60 s tenu. Le mur n'etait pas la machine, c'etait une hypothese non
+> questionnee sur la configuration de recherche.
+>
+> Ce qui reste vrai : **a froid et sans prechauffage**, le chargement de 67,5 s
+> depuis le disque mecanique depasse le budget a lui seul (60,4 s mesures).
 
 ---
 
@@ -171,6 +195,12 @@ agent n'a pas.
 
 Le logiciel a achete deux choses reelles : **plus aucun plantage** et **40 %
 de prompt en moins a qualite identique**. Il ne peut pas acheter le budget.
+
+> **Phase 9 : si, il pouvait.** Le budget est tenu — 33 a 39 s — en supprimant
+> la coexistence au lieu de l'amenager : sans branche dense, il n'y a pas
+> d'encodeur a faire coexister. Le second mur de ce tableau n'en etait pas un,
+> c'etait une consequence d'un choix de configuration que la mesure de la
+> phase 6 invitait deja a revoir.
 
 ---
 

@@ -32,7 +32,17 @@ reellement disponibles), 15,8 Go de RAM et 4 coeurs. Le §11 du cahier des
 charges pose 24 Go de VRAM en hypothese, a valider par la mesure. La mesure a
 ete faite, et l'hypothese est fausse sur cette machine.
 
-### 2.1 La generation ne certifie pas ses reponses (defaut 11)
+### 2.1 La generation certifie ses reponses — depuis la phase 9 (defaut 11)
+
+> **Resolu.** La chaine complete rend `status = answered` en **33 a 39 s** avec
+> le **7B** et la branche lexicale. Ce qui bloquait n'etait pas la taille du
+> modele mais la **coexistence avec BGE-M3** : avec `--no-dense`, l'encodeur
+> dense n'est jamais charge et le 7B a la place. Mesure et parcours complets :
+> [09_chaine_complete.md](preuves/09_chaine_complete.md) §5.
+>
+> Le reste de cette section decrit l'etat anterieur et reste valable pour ce
+> qu'il mesure : le 3B ne certifie toujours pas, et la branche dense reste
+> inutilisable en meme temps que le 7B.
 
 **Diagnostic corrige en phase 8.** « Le 7B ne se charge pas » etait faux comme
 enonce : appele seul, le 7B **repond** (chargement 61,9 s, 23,4 jetons/s en
