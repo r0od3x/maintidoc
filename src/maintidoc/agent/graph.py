@@ -130,7 +130,9 @@ class MaintiDocGraph:
 
         budget = state["budget"]
         try:
-            budget.spend_model()
+            # Not spend_model(): the metered client spends it, once per real
+            # call. Counting here as well would charge twice for the first
+            # call and still miss the grounding checker's.
             budget.check_time()
         except BudgetExceeded as exc:
             return _stop(state, "budget_exceeded", str(exc))
@@ -138,6 +140,11 @@ class MaintiDocGraph:
         _note(state, "compose")
         try:
             result = self.answerer.answer(bundle)
+        except BudgetExceeded as exc:
+            # Raised from inside the call now, not only around it: the metered
+            # client checks the clock on the way out, which is the only moment
+            # at which a 163 s generation is known not to have fitted in 60 s.
+            return _stop(state, "budget_exceeded", str(exc))
         except GenerationError as exc:
             return _stop(state, "failed", f"Generation impossible : {exc}")
 

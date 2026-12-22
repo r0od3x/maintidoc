@@ -11,6 +11,7 @@ import json
 import pytest
 
 from maintidoc.agent import BudgetExceeded, BudgetTracker, MaintiDocGraph, initial_state
+from maintidoc.agent.metering import meter
 from maintidoc.contracts import (
     AnswerStatus,
     Evidence,
@@ -84,9 +85,15 @@ def _answer_json(answer: str, citations: list[dict], status: str = "answered") -
 CITE = [{"document_id": "SAN-2000-MANU", "page": 2, "element_id": "p02_text_01"}]
 
 
-def _answerer(*responses: str) -> Answerer:
+def _answerer(*responses: str, budget: BudgetTracker | None = None) -> Answerer:
+    """Mirrors the production wiring: the client is metered when a budget exists.
+
+    The model-call budget is spent by the client, not by the node, so a test
+    that asserts on it has to wire the client the way `agent/cli.py` does.
+    """
     return Answerer(
-        StubVlmClient(responses=list(responses)), checker=LexicalGroundingChecker()
+        meter(StubVlmClient(responses=list(responses)), budget),
+        checker=LexicalGroundingChecker(),
     )
 
 
@@ -131,7 +138,7 @@ def test_an_induced_retrieval_loop_stops_on_budget():
 def test_the_model_call_budget_stops_composition():
     budget = BudgetTracker(max_model_calls=1)
     budget.model_calls = 1
-    graph = _graph(_answerer(_answer_json(THERMAL, CITE)))
+    graph = _graph(_answerer(_answer_json(THERMAL, CITE), budget=budget))
     result = graph.run(_state(budget=budget), thread_id="model-budget")
     assert result["outcome"]["status"] == "budget_exceeded"
 

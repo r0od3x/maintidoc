@@ -68,6 +68,11 @@ class BudgetTracker:
             paused += now - self._paused_at
         return now - self._started - paused
 
+    @property
+    def remaining_seconds(self) -> float:
+        """What is left of the processing budget. Never negative."""
+        return max(self.max_seconds - self.elapsed, 0.0)
+
     def check_time(self) -> None:
         if self.elapsed > self.max_seconds:
             raise BudgetExceeded("secondes de traitement", self.max_seconds)

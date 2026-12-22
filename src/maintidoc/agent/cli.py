@@ -16,6 +16,7 @@ from pathlib import Path
 
 from maintidoc.agent.budget import BudgetTracker
 from maintidoc.agent.graph import MaintiDocGraph
+from maintidoc.agent.metering import meter
 from maintidoc.agent.state import initial_state
 from maintidoc.config import CORPUS_DIR, get_settings
 from maintidoc.contracts import Principal
@@ -87,9 +88,18 @@ def cmd_ask(args: argparse.Namespace) -> int:
         max_evidence_chars=settings.max_evidence_chars,
         max_images=settings.max_images,
     )
+    # The budget is built before the client, because the client is wrapped in
+    # it: a model call that does not pass through the tracker is not counted,
+    # and the grounding checker makes one call per citation.
+    budget = BudgetTracker.from_settings(settings)
+    metered = meter(client, budget)
     answerer = Answerer(
-        client,
-        checker=LexicalGroundingChecker() if args.lexical_check else LlmGroundingChecker(client),
+        metered,
+        checker=(
+            LexicalGroundingChecker()
+            if args.lexical_check
+            else LlmGroundingChecker(metered)
+        ),
         content=corpus.content,
     )
     graph = MaintiDocGraph(retriever, answerer, service=_service(args))
@@ -97,7 +107,7 @@ def cmd_ask(args: argparse.Namespace) -> int:
     state = initial_state(
         args.question,
         Principal(user_id=args.user, groups=frozenset(args.groups or ())),
-        BudgetTracker.from_settings(settings),
+        budget,
         equipment_id=args.equipment,
         wants_ticket=args.ticket,
     )
