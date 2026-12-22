@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 from maintidoc.agent.budget import BudgetTracker
+from maintidoc.agent.checkpointing import build_checkpointer
 from maintidoc.agent.graph import MaintiDocGraph
 from maintidoc.agent.metering import meter
 from maintidoc.agent.state import initial_state
@@ -196,9 +197,13 @@ def cmd_ask(args: argparse.Namespace) -> int:
         ),
         content=corpus.content,
     )
+    checkpointing = build_checkpointer(args.derived / "checkpoints.sqlite3")
+    if not checkpointing.durable:
+        print(f"ATTENTION : {checkpointing.reason}", file=sys.stderr)
     graph = MaintiDocGraph(
         retriever, answerer, service=_service(args),
         release_encoders=not args.keep_encoders,
+        checkpointer=checkpointing.saver,
         # Les codes sont deduits du corpus effectivement indexe, pas d'une
         # liste ecrite a la main : ajouter un equipement au corpus suffit.
         equipment_codes=document_codes(element.document_id for element in elements),
@@ -217,6 +222,21 @@ def cmd_ask(args: argparse.Namespace) -> int:
     if pending is not None:
         print("\n--- VALIDATION HUMAINE REQUISE ---")
         print(json.dumps(pending["ticket"], ensure_ascii=False, indent=2))
+        # Defaut 10, seconde moitie : demander la decision par `input()` dans
+        # le meme processus rendait l'interruption decorative. L'etat etait
+        # persiste, puis immediatement repris, donc rien ne prouvait qu'une
+        # approbation en attente survivait a quoi que ce soit. `--differer`
+        # rend la main : la decision arrive par `approve`, dans un AUTRE
+        # processus, ce qui est le cas reel — le technicien part demander un
+        # avis.
+        if args.differer or not sys.stdin.isatty():
+            print(
+                "\nDecision differee. Reprendre avec :\n"
+                f"  python -m maintidoc.agent approve --thread {args.thread} --oui",
+            )
+            store.close()
+            _report(result)
+            return 0
         answer = input("Creer ce ticket ? [o/N] ").strip().lower()
         result = graph.resume(
             {"approved": answer in {"o", "oui", "y", "yes"}}, thread_id=args.thread
@@ -225,6 +245,46 @@ def cmd_ask(args: argparse.Namespace) -> int:
     store.close()
     _report(result)
     return 0
+
+
+def cmd_approve(args: argparse.Namespace) -> int:
+    """Trancher une approbation laissee en attente par un autre processus.
+
+    Preuve structurelle du §13.3 : aucun ticket n'existe avant cet appel. Le
+    graphe est reconstruit a vide — sans recherche, sans modele — et reprend
+    uniquement a partir de l'etat persiste par le point de reprise.
+    """
+    checkpointing = build_checkpointer(args.derived / "checkpoints.sqlite3")
+    if not checkpointing.durable:
+        print(f"Reprise impossible : {checkpointing.reason}")
+        return 6
+
+    graph = MaintiDocGraph(
+        _NoRetriever(), None, service=_service(args),  # type: ignore[arg-type]
+        checkpointer=checkpointing.saver,
+    )
+    pending = graph.pending_approval(thread_id=args.thread)
+    if pending is None:
+        print(f"Aucune approbation en attente sur le fil {args.thread!r}.")
+        return 1
+
+    print("--- APPROBATION EN ATTENTE, RELUE DEPUIS LE DISQUE ---")
+    print(json.dumps(pending["ticket"], ensure_ascii=False, indent=2))
+    result = graph.resume({"approved": args.oui}, thread_id=args.thread)
+    _report(result)
+    return 0
+
+
+class _NoRetriever:
+    """Place tenante : `approve` ne cherche rien, il tranche.
+
+    Reconstruire le graphe sans recherche ni modele est volontaire. Si la
+    reprise exigeait l'un ou l'autre, c'est que l'etat ne serait pas
+    reellement persiste.
+    """
+
+    def retrieve(self, *args, **kwargs):  # pragma: no cover - jamais appele
+        raise AssertionError("approve ne doit rien rechercher")
 
 
 def _report(result: dict) -> None:
@@ -275,10 +335,12 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument(
         "--warmup", action="store_true",
         help=(
-            "Precharger le modele hors budget. MESURE FATALE SUR CETTE "
-            "MACHINE, 3B comme 7B : un modele resident empeche BGE-M3 "
-            "d'allouer pendant la recherche. A reessayer apres le "
-            "redemarrage qui porte la limite de validation a ~32 Go."
+            "Precharger le modele hors budget. A COMBINER AVEC --no-dense : "
+            "un modele resident empeche BGE-M3 d'allouer pendant la "
+            "recherche et tue le processus (3B comme 7B). Sans la branche "
+            "dense, BGE-M3 n'est jamais charge et le prechauffage fonctionne "
+            "— c'est ce qui rend la chaine complete possible ici : 67,5 s de "
+            "chargement sortis du budget, puis 33 a 39 s de traitement."
         ),
     )
     ask.add_argument(
@@ -290,7 +352,28 @@ def build_parser() -> argparse.ArgumentParser:
             "le processus."
         ),
     )
+    ask.add_argument(
+        "--differer", action="store_true",
+        help=(
+            "Ne pas demander la decision ici : laisser l'approbation en "
+            "attente et rendre la main. La trancher avec `approve`, dans un "
+            "autre processus (§13.3)."
+        ),
+    )
     ask.set_defaults(func=cmd_ask)
+
+    approve = subparsers.add_parser(
+        "approve",
+        help="Trancher une approbation laissee en attente par `ask --differer`",
+    )
+    approve.add_argument("--thread", default="cli")
+    approve.add_argument(
+        "--oui", action="store_true", help="Approuver. Sans ce drapeau, refuser."
+    )
+    # `approve` ne seme jamais la base : il tranche une decision deja prise
+    # ailleurs. Le defaut explicite evite que `_service` lise un attribut que
+    # seul `ask` definit.
+    approve.set_defaults(func=cmd_approve, seed=False)
     return parser
 
 

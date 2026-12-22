@@ -221,7 +221,85 @@ question a froid.**
 
 ---
 
-## 6. Parcours verifie
+## 6. Defaut 10 — l'approbation humaine traverse enfin le processus
+
+### 6.1 Pourquoi l'interruption etait decorative
+
+La phase 4 montrait bien une interruption, mais dans un seul processus : la
+CLI persistait l'etat, puis le reprenait aussitot par `input()`. Deux choses
+rendaient la garantie creuse :
+
+1. aucun `checkpointer` n'etait passe au graphe, donc `MemorySaver` etait
+   utilise — l'etat ne quittait jamais la memoire vive ;
+2. la decision etait demandee dans le meme processus, donc rien ne traversait
+   jamais une frontiere.
+
+Or le cas qui compte est exactement celui-la : on suspend une decision **parce
+qu'on part demander un avis**.
+
+### 6.2 Ce qui a change
+
+- `langgraph-checkpoint-sqlite` est declare et l'etat est persiste dans
+  `corpus/derived/checkpoints.sqlite3`. La version a son importance :
+  l'intervalle `>=2,<3` resolvait vers 2.0.10, incompatible avec
+  `langgraph-checkpoint` 4.3.2 — `AttributeError: 'JsonPlusSerializer' object
+  has no attribute 'dumps'` **au moment d'ecrire le point de reprise**, donc
+  au pire endroit possible. Corrige en `>=3.1,<4`.
+- `ask --differer` rend la main au lieu de bloquer sur `input()`.
+- `approve --thread <fil> [--oui]` tranche depuis **un autre processus**, en
+  reconstruisant le graphe **sans recherche ni modele** : si la reprise en
+  avait besoin, c'est que l'etat ne serait pas reellement persiste. Un
+  `_NoRetriever` leve une assertion si quoi que ce soit tente de chercher.
+- Le refus est le defaut : sans `--oui`, on refuse.
+
+### 6.3 Mesure, en deux processus
+
+**Processus 1** — question, historique MCP, reponse, brouillon, interruption :
+
+```
+Parcours : check_access -> retrieve (tour 1) -> equipement reconnu: SAN-2000
+        -> consult_history (MCP) -> compose -> verify: answered
+        -> draft_ticket -> await_approval (interruption humaine)
+Budgets  : mcp_calls 1 · model_calls 1 · 33,1 s
+```
+
+Etat verifie **entre les deux processus** :
+
+| Verification | Resultat |
+|---|---|
+| Tickets en base | **1** (inchange) |
+| `checkpoints.sqlite3` | 217 088 octets, ecrit |
+
+**Processus 2** — `approve --thread demo-soutenance --oui` :
+
+```
+--- APPROBATION EN ATTENTE, RELUE DEPUIS LE DISQUE ---
+{ "equipment_id": "SAN-LAB-2000", "title": "Verification documentaire : …" }
+
+Issue : ticket_created TCK-D62966CE80
+```
+
+| Verification | Resultat |
+|---|---|
+| Tickets en base | **2** — `TCK-D62966CE80`, `SAN-LAB-2000`, `open` |
+| Approbations consommees | 1 |
+| Rejeu du meme `approve` | « Aucune approbation en attente » |
+| Refus sur un autre fil | `Issue : rejected`, tickets **toujours 2** |
+
+Les quatre lignes ensemble disent la propriete recherchee : **le ticket
+n'existe qu'apres la decision humaine, la decision peut venir d'un autre
+processus, elle ne se rejoue pas, et un refus ne cree rien.**
+
+### 6.4 Une scorie assumee
+
+Le parcours affiche `await_approval (interruption humaine)` **deux fois**.
+Ce n'est pas un doublon d'affichage : le nœud s'execute reellement deux fois,
+une fois pour interrompre et une fois pour reprendre. La trace dit donc la
+verite sur l'execution ; elle est conservee telle quelle plutot que lissee.
+
+---
+
+## 7. Parcours verifie
 
 ```
 check_access
@@ -238,10 +316,10 @@ Conforme aux trois plafonds de la section 9 : 3 appels MCP, 6 appels modele,
 
 ---
 
-## 7. Etat des tests
+## 8. Etat des tests
 
 ```
-336 passed, 34 deselected
+341 passed, 34 deselected
 ```
 
 Dont, pour cette phase :
@@ -251,13 +329,14 @@ Dont, pour cette phase :
 | `test_phase9_injection.py` | 5 | un document ne sort pas de son encadrement |
 | `test_phase9_equipement.py` | 7 | la preference trie reellement, et ne jette rien |
 | `test_phase9_citations.py` | 6 | la reference collee, et la question de clarification |
+| `test_phase9_approbation.py` | 5 | l'attente traverse le processus, le refus est le defaut |
 
 Non-regression prouvee par reintroduction du defaut pour les 5 tests
 d'injection et pour le defaut 17.
 
 ---
 
-## 8. Ce que cette phase n'a pas resolu
+## 9. Ce que cette phase n'a pas resolu
 
 | Limite | Nature |
 |---|---|

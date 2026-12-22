@@ -30,7 +30,15 @@ retrieval = ["qdrant-client>=1.11,<2"]
 embeddings = ["sentence-transformers>=3.0,<6"]
 # Phase 1 : metadonnees PostgreSQL et objets MinIO (cahier des charges §3).
 infra = ["psycopg[binary]>=3.2,<4", "minio>=7.2,<8"]
-agent = ["langgraph>=0.2,<2", "langchain-core>=0.3,<2", "ollama>=0.3,<1"]
+agent = [
+    "langgraph>=0.2,<2",
+    "langchain-core>=0.3,<2",
+    "ollama>=0.3,<1",
+    # Defaut 10 : sans ce paquet, `build_checkpointer` se rabat sur
+    # MemorySaver et une approbation en attente ne survit pas au
+    # processus — precisement le cas ou quelqu'un part demander un avis.
+    "langgraph-checkpoint-sqlite>=3.1,<4",
+]
 mcp = ["mcp>=1.2,<2"]
 # Phase 7 : l'interface du §3. Streamlit seul suffit a la demonstration ;
 # FastAPI n'est tire que par qui veut exposer l'API HTTP.

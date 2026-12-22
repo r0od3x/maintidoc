@@ -21,7 +21,7 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 | 6 | Evaluation et fine-tuning | 🟡 **recherche mesuree sur 150 scenarios ; fine-tuning : resultat negatif documente** | [06_evaluation.md](docs/preuves/06_evaluation.md) |
 | 7 | Deploiement et produit final | 🟡 **interface reelle, Docker non verifie** | [07_produit.md](docs/preuves/07_produit.md) |
 | 8 | Murs materiels | 🟡 **plantages supprimes ; redemarrage requis** | [08_murs_materiels.md](docs/preuves/08_murs_materiels.md) |
-| 9 | Chaine complete de bout en bout | ✅ **`answered` en 33–39 s, 3 defauts corriges** | [09_chaine_complete.md](docs/preuves/09_chaine_complete.md) |
+| 9 | Chaine complete de bout en bout | ✅ **`answered` en 33–39 s ; ticket approuve par un 2e processus** | [09_chaine_complete.md](docs/preuves/09_chaine_complete.md) |
 
 ---
 

@@ -232,7 +232,7 @@ phase 2, ou un `exit code 0` venait du shell et non du programme.
 | 7 | la divergence de backend scinde silencieusement le corpus | ouvert | — |
 | 8 | branche visuelle au niveau du hasard | ouvert — cause : CLIP inadapte au trait technique | 3.2 |
 | 9 | reordonnanceur nuisible, 87x plus lent | ouvert, branche desactivee | 3.1 |
-| 10 | approbation en attente perdue au redemarrage | partiel — repli explicite, dependance absente | 5 |
+| 10 | approbation en attente perdue au redemarrage | ✅ corrige — SQLite, approbation tranchee par un autre processus | [09](preuves/09_chaine_complete.md) §6 |
 | 11 | ~~le 3B ne certifie pas, le 7B ne se charge pas~~ | ✅ **enonce faux** : le 7B certifie sans la branche dense | [09](preuves/09_chaine_complete.md) §5 |
 | 12 | les erreurs MCP renvoient `isError: false` | ✅ corrige | 5 |
 | 13 | rappel sensible a la formulation | ouvert, mecanisme non diagnostique | 3.3 |
