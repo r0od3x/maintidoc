@@ -92,6 +92,33 @@ class OllamaVlmClient:
         names = {getattr(entry, "model", "") for entry in getattr(models, "models", [])}
         return self.name in names
 
+    def warmup(self, *, timeout: float = 300.0) -> float:
+        """Charge le modele hors du budget, et rend le temps que ca a pris.
+
+        `available()` ne fait que lister les modeles installes : il ne charge
+        rien. Le premier `generate()` paie donc le chargement — 62 s mesurees
+        pour le 7B sur cette machine — et ce chargement tombe *dans* le budget
+        de 60 s du §9, qu'il depasse a lui seul.
+
+        Charger un modele est une mise en service, pas le traitement d'une
+        question. Le faire explicitement avant d'armer le chronometre rend le
+        budget mesurable pour ce qu'il est cense mesurer. Le cout n'est pas
+        efface : il est rendu visible, et attribue a qui revient.
+        """
+        import time
+
+        started = time.perf_counter()
+        try:
+            self._client().generate(
+                model=self.name,
+                prompt="ok",
+                options={"num_predict": 1},
+                keep_alive=self.keep_alive,
+            )
+        except Exception as exc:  # noqa: BLE001 — l'indisponibilite se dira plus loin
+            raise GenerationError(f"prechauffage impossible : {exc}") from exc
+        return time.perf_counter() - started
+
     def installed_models(self) -> list[str]:
         try:
             models = self._client().list()

@@ -105,6 +105,25 @@ class Retriever:
 
     # --- the pipeline -----------------------------------------------------
 
+    def release_encoders(self) -> list[str]:
+        """Rend la memoire des encodeurs, la recherche etant terminee.
+
+        Le graphe est acyclique : aucune arete ne revient sur `retrieve`.
+        Une fois le dossier de preuves constitue, les encodeurs ne servent
+        plus, et sur cette machine ils disputent a Ollama une memoire dont la
+        limite de validation est deja atteinte.
+
+        Rend la liste de ce qui a ete rendu, pour que l'appelant puisse le
+        tracer plutot que de le supposer.
+        """
+        released: list[str] = []
+        for encoder in (self.text_embedder, self.visual_encoder):
+            release = getattr(encoder, "release", None)
+            if callable(release):
+                release()
+                released.append(getattr(encoder, "name", type(encoder).__name__))
+        return released
+
     def retrieve(
         self,
         question: str,

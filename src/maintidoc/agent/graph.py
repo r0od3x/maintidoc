@@ -55,11 +55,13 @@ class MaintiDocGraph:
         *,
         service: MaintenanceService | None = None,
         top_k: int = 6,
+        release_encoders: bool = False,
     ) -> None:
         self.retriever = retriever
         self.answerer = answerer
         self.service = service
         self.top_k = top_k
+        self.release_encoders = release_encoders
         self.checkpointer = MemorySaver()
         self.graph = self._build()
 
@@ -124,6 +126,16 @@ class MaintiDocGraph:
         return state
 
     def compose(self, state: AgentState) -> AgentState:
+        # La recherche est finie : le graphe est acyclique et aucune arete ne
+        # revient sur `retrieve`. Garder BGE-M3 en memoire pendant qu'Ollama
+        # charge six gigaoctets, c'est la cause mesuree du SIGSEGV de la
+        # chaine complete sur le 7B. Desactive par defaut : une interface qui
+        # sert plusieurs questions paierait un rechargement a chaque fois.
+        if self.release_encoders:
+            freed = self.retriever.release_encoders()
+            if freed:
+                _note(state, f"encodeurs rendus : {', '.join(freed)}")
+
         bundle = state.get("bundle")
         if bundle is None:
             return _stop(state, "failed", "Aucun dossier de preuves")

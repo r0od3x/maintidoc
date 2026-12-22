@@ -34,10 +34,25 @@ ete faite, et l'hypothese est fausse sur cette machine.
 
 ### 2.1 La generation ne certifie pas ses reponses (defaut 11)
 
-| Modele | Charge a cote de BGE-M3 | Certifie ses citations |
+**Diagnostic corrige en phase 8.** « Le 7B ne se charge pas » etait faux comme
+enonce : appele seul, le 7B **repond** (chargement 61,9 s, 23,4 jetons/s en
+prompt, 8,7 en generation, 1715 Mio de VRAM — l'essentiel des couches reste
+sur le processeur). Le 7B pese 6,0 Go pour 4,0 Go de VRAM : il n'a jamais pu
+tenir entierement sur le GPU, et Ollama repartit les couches.
+
+Le veritable obstacle est la **coexistence en memoire centrale**, pas la VRAM :
+
+| Situation | Resultat mesure |
+|---|---|
+| 7B seul, par Ollama | ✅ repond |
+| Chaine complete, encodeurs conserves | ❌ **SIGSEGV** |
+| Chaine complete, 7B precharge | ❌ `OpenBLAS error: Memory allocation still failed` |
+| Chaine complete, encodeurs rendus avant generation | ✅ plus de plantage, `budget_exceeded` propre |
+
+| Modele | Coexiste avec BGE-M3 | Certifie ses citations |
 |---|---|---|
-| Qwen2.5-VL 3B | oui | **non** |
-| Qwen2.5-VL 7B | **non** (`failed to allocate buffer of size 3 223 148 544`) | oui |
+| Qwen2.5-VL 3B (3,2 Go) | oui | **non** |
+| Qwen2.5-VL 7B (6,0 Go) | **non** (limite de validation) | oui |
 
 Le 3B repond correctement — « Il n'impose pas un arret immediat » — puis conclut
 `needs_clarification` en affirmant que les sources ne mentionnent pas ce qu'il
@@ -59,12 +74,32 @@ Debit mesure : 82,8 jetons/s en prompt, 15,0 en generation. Un prompt de 1500
 jetons coute donc 18 s, et `num_predict = 900` jusqu'a 60 s. Le depassement est
 arithmetique, pas accidentel : il ne se corrige pas par reglage.
 
-### 2.3 Le fichier d'echange s'epuise sous le reordonnanceur (defaut 16)
+### 2.3 La limite de validation est bloquee a 19,8 Go (defaut 16)
 
-`OSError 1455 : le fichier de pagination est insuffisant`. C'est la cause des
-**3 erreurs sur 30** du bras avec reordonnanceur. Le fichier d'echange a deja
-ete deplace sur le disque D en phase 0 ; il reste insuffisant quand le
-reordonnanceur et BGE-M3 coexistent.
+`OSError 1455` est `ERROR_COMMITMENT_LIMIT` : ce n'est pas « le disque est
+plein », c'est « le systeme refuse de reserver cette memoire ».
+
+**Cause trouvee en phase 8, et elle n'est pas materielle.** Le deplacement du
+fichier d'echange sur le disque D, fait en phase 0, **n'a jamais pris effet** :
+
+| Source | Valeur |
+|---|---|
+| Registre (`PagingFiles`, au prochain demarrage) | `D:\pagefile.sys 16384 32768` |
+| `ExistingPageFiles` (actif maintenant) | `\??\C:\pagefile.sys` |
+| `Win32_PageFileUsage` | `C:\pagefile.sys`, 4135 Mo alloues, **pic 899 Mo** |
+| Limite de validation | **19,8 Go** (15,8 Go de RAM + ~4 Go) |
+
+Le fichier de 16 Go existe bien sur D (17 179 869 184 octets), mais le systeme
+utilise toujours celui de C. Le pic de 899 Mo montre que le fichier n'a jamais
+ete sature : c'est la **limite** qui est trop basse, pas le fichier qui
+deborde. Windows refuse la reservation avant de pouvoir pager.
+
+**Correctif : un redemarrage.** Le registre est deja juste. Un redemarrage
+active les 16 Go sur D (792 Go libres) et porte la limite de validation a
+~32 Go. Aucun droit administrateur n'est requis pour redemarrer.
+
+C'est la cause des **3 erreurs sur 30** du bras avec reordonnanceur, et elle
+contribue au defaut 11.
 
 ### 2.4 Le taux de citations soutenues n'est pas mesurable
 

@@ -53,7 +53,7 @@ def cmd_retrieval(args: argparse.Namespace) -> int:
         visual_encoder=None if args.no_visual else build_visual_encoder(settings),
         lexical=Bm25Index.build(elements),
         reranker=build_reranker(settings) if args.rerank else NoReranker(),
-        max_evidence_chars=settings.max_evidence_chars,
+        max_evidence_chars=args.max_evidence_chars or settings.max_evidence_chars,
         max_images=settings.max_images,
     )
 
@@ -69,6 +69,12 @@ def cmd_retrieval(args: argparse.Namespace) -> int:
     payload = report.as_dict()
     payload["reranker"] = settings.reranker_model if args.rerank else "none"
     payload["top_k"] = args.top_k
+    payload["caracteres_preuves"] = (
+        args.max_evidence_chars or settings.max_evidence_chars
+    )
+    payload["elements_par_dossier"] = round(
+        sum(len(r.refs) for r in report.results) / max(len(report.results), 1), 2
+    )
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -92,6 +98,13 @@ def build_parser() -> argparse.ArgumentParser:
     retrieval.add_argument("--rerank", action="store_true")
     retrieval.add_argument("--no-visual", action="store_true")
     retrieval.add_argument("--top-k", type=int, default=10)
+    # Le dossier de preuves borne le prompt, donc la latence : c'est le seul
+    # levier logiciel contre le mur de la generation. Le faire varier permet
+    # de mesurer ce que coute chaque millier de caracteres en rappel.
+    retrieval.add_argument(
+        "--max-evidence-chars", type=int, default=None,
+        help="Borne du dossier de preuves (defaut : celui des reglages)",
+    )
     retrieval.add_argument("--limit", type=int, default=0)
     retrieval.add_argument("--out", type=Path)
     retrieval.set_defaults(func=cmd_retrieval)

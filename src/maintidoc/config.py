@@ -69,7 +69,13 @@ class Settings(BaseSettings):
     max_mcp_calls: int = Field(default=3, ge=1)
     max_model_calls: int = Field(default=6, ge=1)
     max_processing_seconds: int = Field(default=60, ge=1)
-    max_evidence_chars: int = Field(default=8500, ge=500)
+    # 5500 plutot que 8500 : balayage de la phase 8 sur les 150 scenarios.
+    # succes@5 identique (0,970) pour 7,85 elements par dossier au lieu de 13,
+    # soit ~40 % de prompt en moins. Le prompt est le cout fixe de chaque
+    # appel, et le verificateur en fait un par citation : l'economie se
+    # multiplie. A 2000 caracteres en revanche succes@5 tombe a 0,756, donc la
+    # marge est etroite — ce n'est pas un reglage a baisser au jugé.
+    max_evidence_chars: int = Field(default=5500, ge=500)
     max_images: int = Field(default=1, ge=0)
 
     # --- Traceability -----------------------------------------------------

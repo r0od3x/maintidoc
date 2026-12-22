@@ -122,14 +122,57 @@ class SentenceTransformerEmbedder:
         self.dimension = int(self._model.get_sentence_embedding_dimension())
 
     def encode_passages(self, texts: list[str]) -> np.ndarray:
+        self._require_model()
         return _normalise(
             self._model.encode(texts, normalize_embeddings=True, show_progress_bar=False)
         )
 
+    def _require_model(self) -> None:
+        if getattr(self, "_model", None) is None:
+            raise RuntimeError(
+                f"{self.name} a ete rendu par release() : le recharger "
+                "explicitement plutot que de le faire a l'insu de l'appelant."
+            )
+
     def encode_query(self, text: str) -> np.ndarray:
+        self._require_model()
         return _normalise(
             self._model.encode([text], normalize_embeddings=True, show_progress_bar=False)
         )[0]
+
+    def release(self) -> None:
+        """Rend la memoire du modele, qui ne sert plus une fois la recherche faite.
+
+        La recherche precede toujours la generation : garder BGE-M3 resident
+        pendant qu'Ollama charge un modele de 6 Go, c'est se disputer une
+        memoire dont la limite de validation est deja atteinte sur cette
+        machine. Mesure a l'appui : la chaine complete sur le 7B meurt en
+        SIGSEGV, tandis que le meme 7B appele seul repond.
+
+        Appeler `release()` interdit tout encodage ulterieur ; c'est voulu. Un
+        encodeur rendu qui se rechargerait tout seul au prochain appel
+        masquerait le cout du rechargement (une vingtaine de secondes) au lieu
+        de le rendre visible a qui decide de l'appeler.
+        """
+        import gc
+
+        model = getattr(self, "_model", None)
+        if model is None:
+            return
+        self._model = None
+        del model
+        gc.collect()
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except ImportError:
+            pass
+
+    @property
+    def released(self) -> bool:
+        return getattr(self, "_model", None) is None
 
 
 class MultilingualClipEncoder:

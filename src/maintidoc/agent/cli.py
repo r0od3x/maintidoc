@@ -21,7 +21,7 @@ from maintidoc.agent.state import initial_state
 from maintidoc.config import CORPUS_DIR, get_settings
 from maintidoc.contracts import Principal
 from maintidoc.generation.answering import Answerer
-from maintidoc.generation.client import OllamaVlmClient
+from maintidoc.generation.client import GenerationError, OllamaVlmClient
 from maintidoc.generation.grounding import LexicalGroundingChecker, LlmGroundingChecker
 from maintidoc.ingestion.store import CorpusStore
 from maintidoc.mcp_server import (
@@ -158,6 +158,29 @@ def cmd_ask(args: argparse.Namespace) -> int:
         groups=sorted(principal.groups),
     )
 
+    # Prechauffage : juste en principe, fatal en pratique sur cette machine.
+    #
+    # Charger le modele avant d'armer le chronometre sort la mise en service
+    # du budget : charger un modele n'est pas traiter une question. Mesure
+    # faite, pourtant, le prechauffage tue le processus — pour les DEUX
+    # modeles, 3B compris, ce qui contredit l'estimation « 3,2 + 2,5 Go
+    # tiennent » :
+    #
+    #   7B precharge  -> OpenBLAS error: Memory allocation still failed
+    #   3B precharge  -> charge en 2,5 s, puis SIGSEGV pendant la recherche
+    #
+    # La limite de validation de 19,8 Go ne tient aucun modele resident a cote
+    # de l'inference BGE-M3. Le seul ordre viable reste : chercher (BGE-M3
+    # seul), rendre BGE-M3, puis charger le modele — et le chargement tombe
+    # donc forcement dans le budget. A reessayer apres le redemarrage qui
+    # active les 16 Go du disque D.
+    if args.warmup:
+        try:
+            seconds = client.warmup()
+            print(f"Modele charge en {seconds:.1f} s (hors budget).", file=sys.stderr)
+        except GenerationError as exc:
+            print(f"Prechauffage echoue : {exc}", file=sys.stderr)
+
     # The budget is built before the client, because the client is wrapped in
     # it: a model call that does not pass through the tracker is not counted,
     # and the grounding checker makes one call per citation.
@@ -172,7 +195,10 @@ def cmd_ask(args: argparse.Namespace) -> int:
         ),
         content=corpus.content,
     )
-    graph = MaintiDocGraph(retriever, answerer, service=_service(args))
+    graph = MaintiDocGraph(
+        retriever, answerer, service=_service(args),
+        release_encoders=not args.keep_encoders,
+    )
 
     state = initial_state(
         args.question,
@@ -242,6 +268,24 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument("--no-visual", action="store_true")
     ask.add_argument("--no-rerank", action="store_true")
     ask.add_argument("--lexical-check", action="store_true")
+    ask.add_argument(
+        "--warmup", action="store_true",
+        help=(
+            "Precharger le modele hors budget. MESURE FATALE SUR CETTE "
+            "MACHINE, 3B comme 7B : un modele resident empeche BGE-M3 "
+            "d'allouer pendant la recherche. A reessayer apres le "
+            "redemarrage qui porte la limite de validation a ~32 Go."
+        ),
+    )
+    ask.add_argument(
+        "--keep-encoders", action="store_true",
+        help=(
+            "Garder BGE-M3 en memoire pendant la generation. Par defaut les "
+            "encodeurs sont rendus avant de composer : la recherche est finie "
+            "et sur 4 Go de VRAM leur coexistence avec le modele fait mourir "
+            "le processus."
+        ),
+    )
     ask.set_defaults(func=cmd_ask)
     return parser
 
