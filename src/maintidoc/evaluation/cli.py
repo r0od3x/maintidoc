@@ -25,6 +25,7 @@ from maintidoc.retrieval import (
     build_text_embedder,
     build_visual_encoder,
 )
+from maintidoc.retrieval.equipment import document_codes
 
 DEFAULT_DERIVED = CORPUS_DIR / "derived"
 
@@ -46,7 +47,17 @@ def cmd_retrieval(args: argparse.Namespace) -> int:
 
     corpus = CorpusStore(args.derived)
     elements = list(corpus.iter_all_elements())
-    store = VectorStore.local(args.derived / "qdrant")
+    # Une campagne purement lexicale n'interroge jamais l'index vectoriel : il
+    # n'y a donc aucune raison de l'ouvrir, et de bonnes raisons de ne pas le
+    # faire. L'index local est verrouille en exclusif (defaut 15), si bien
+    # qu'une construction d'index en cours empechait une campagne qui n'en a
+    # pas besoin — constate en executant les deux a la fois.
+    lexical_only = args.no_dense and args.no_visual
+    store = (
+        VectorStore.memory()
+        if lexical_only
+        else VectorStore.local(args.derived / "qdrant")
+    )
     retriever = Retriever(
         store,
         text_embedder=None if args.no_dense else build_text_embedder(settings),
@@ -61,13 +72,20 @@ def cmd_retrieval(args: argparse.Namespace) -> int:
         if index % 10 == 0 or index == total:
             print(f"  {index}/{total}", file=sys.stderr, flush=True)
 
+    codes = (
+        sorted(document_codes(element.document_id for element in elements))
+        if args.prefer_equipment
+        else ()
+    )
     report = run_retrieval(
-        retriever, scenarios, top_k=args.top_k, on_progress=progress
+        retriever, scenarios, top_k=args.top_k,
+        equipment_codes=codes, on_progress=progress,
     )
     store.close()
 
     payload = report.as_dict()
     payload["reranker"] = settings.reranker_model if args.rerank else "none"
+    payload["preference_equipement"] = bool(args.prefer_equipment)
     payload["top_k"] = args.top_k
     payload["caracteres_preuves"] = (
         args.max_evidence_chars or settings.max_evidence_chars
@@ -103,6 +121,13 @@ def build_parser() -> argparse.ArgumentParser:
     # decide si la chaine complete tient dans le budget, puisque BGE-M3 et le
     # modele de generation ne peuvent pas coexister.
     retrieval.add_argument("--no-dense", action="store_true")
+    retrieval.add_argument(
+        "--prefer-equipment", action="store_true",
+        help=(
+            "Preferer les documents du modele nomme dans la question, "
+            "comme le fait l'agent (correctif du defaut 17)."
+        ),
+    )
     # Le dossier de preuves borne le prompt, donc la latence : c'est le seul
     # levier logiciel contre le mur de la generation. Le faire varier permet
     # de mesurer ce que coute chaque millier de caracteres en rappel.

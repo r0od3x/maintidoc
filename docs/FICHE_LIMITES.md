@@ -245,7 +245,7 @@ phase 2, ou un `exit code 0` venait du shell et non du programme.
 | 10 | approbation en attente perdue au redemarrage | ✅ corrige — SQLite, approbation tranchee par un autre processus | [09](preuves/09_chaine_complete.md) §6 |
 | 11 | ~~le 3B ne certifie pas, le 7B ne se charge pas~~ | ✅ **enonce faux** : le 7B certifie sans la branche dense | [09](preuves/09_chaine_complete.md) §5 |
 | 12 | les erreurs MCP renvoient `isError: false` | ✅ corrige | 5 |
-| 13 | rappel sensible a la formulation | ouvert, mecanisme non diagnostique | 3.3 |
+| 13 | rappel sensible a la formulation | 🟡 **mecanisme identifie et ecart divise par deux** : « signifie » n'existe que dans les 10 notes techniques | [09](preuves/09_chaine_complete.md) §8 |
 | 14 | `maintenance` est un groupe parapluie | ouvert, par conception du corpus | 5 |
 | 15 | index local limite a un seul processus | ouvert — virtualisation BIOS requise | 3.4 |
 | 16 | fichier d'echange insuffisant sous le reordonnanceur | ouvert — **redemarrage requis**, registre deja juste | 2.3 |
@@ -296,4 +296,4 @@ Le deroule commande par commande est dans [DEMO_SOUTENANCE.md](DEMO_SOUTENANCE.m
 | Demonstration multiposte (3.4) | virtualisation BIOS + Qdrant serveur | 10 minutes |
 | Branche visuelle (3.2) | des figures reellement distinctes | regeneration du corpus |
 | Fine-tuning (4) | un corpus reel, non genere par gabarit | collecte |
-| Sensibilite a la formulation (3.3) | diagnostic par branche, puis fine-tuning | 1 a 2 jours |
+| Sensibilite a la formulation (3.3) | ✅ **diagnostiquee** ; ecart 0,343 → 0,171 par la preference d'equipement | — |

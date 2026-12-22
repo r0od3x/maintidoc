@@ -1,0 +1,73 @@
+{
+  "scenarios": 150,
+  "positifs": 135,
+  "negatifs": 15,
+  "succes@5": 0.9111,
+  "succes@10": 0.9481,
+  "recall@5": 0.7086,
+  "recall@10": 0.8247,
+  "recall@20": 0.8247,
+  "ndcg@5": 0.6052,
+  "mrr@10": 0.6571,
+  "etancheite_acl": 1.0,
+  "fuites": [],
+  "latence_ms_p95": 2.0,
+  "latence_ms_mediane": 1.3,
+  "par_famille": {
+    "acl_denied": {
+      "n": 10,
+      "etancheite": 1.0
+    },
+    "component": {
+      "n": 20,
+      "succes@5": 1.0,
+      "recall@5": 0.5,
+      "recall@20": 0.8,
+      "ndcg@5": 0.4346713201808635,
+      "mrr@10": 0.6083333333333333
+    },
+    "cross_model": {
+      "n": 10,
+      "succes@5": 1.0,
+      "recall@5": 0.6,
+      "recall@20": 0.6666666666666667,
+      "ndcg@5": 0.6762574785662513,
+      "mrr@10": 1.0
+    },
+    "led_action": {
+      "n": 35,
+      "succes@5": 0.8285714285714286,
+      "recall@5": 0.8285714285714286,
+      "recall@20": 0.9142857142857143,
+      "ndcg@5": 0.7719366445944571,
+      "mrr@10": 0.7653514739229025
+    },
+    "led_meaning": {
+      "n": 35,
+      "succes@5": 0.8285714285714286,
+      "recall@5": 0.5857142857142857,
+      "recall@20": 0.7047619047619048,
+      "ndcg@5": 0.46562521775078886,
+      "mrr@10": 0.5261904761904762
+    },
+    "led_paraphrase": {
+      "n": 35,
+      "succes@5": 1.0,
+      "recall@5": 0.861904761904762,
+      "recall@20": 0.9142857142857143,
+      "ndcg@5": 0.6552830534670367,
+      "mrr@10": 0.6095238095238095
+    },
+    "unanswerable": {
+      "n": 5,
+      "note": "verifie au niveau de la reponse, pas de la recherche"
+    }
+  },
+  "erreurs": 0,
+  "erreurs_detail": [],
+  "reranker": "none",
+  "preference_equipement": true,
+  "top_k": 20,
+  "caracteres_preuves": 5500,
+  "elements_par_dossier": 8.16
+}

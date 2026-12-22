@@ -195,9 +195,16 @@ def run_retrieval(
     scenarios: Sequence[Scenario],
     *,
     top_k: int = 10,
+    equipment_codes: Sequence[str] = (),
     on_progress=None,
 ) -> Report:
-    """Passe chaque scenario dans la recuperation, sans appeler de modele."""
+    """Passe chaque scenario dans la recuperation, sans appeler de modele.
+
+    `equipment_codes` non vide active la preference d'equipement, comme le
+    fait l'agent. La campagne doit pouvoir mesurer les deux, sinon l'effet du
+    correctif du defaut 17 n'est pas reproductible par commande.
+    """
+    from maintidoc.retrieval.equipment import detect_model
     from maintidoc.retrieval.retriever import AccessDenied
 
     report = Report()
@@ -210,8 +217,14 @@ def run_retrieval(
         refs: list[str] = []
         error = ""
         try:
+            prefer = (
+                detect_model(scenario.question, equipment_codes)
+                if equipment_codes
+                else None
+            )
             result = retriever.retrieve(
-                scenario.question, principal, top_k=top_k
+                scenario.question, principal,
+                prefer_documents=prefer, top_k=top_k,
             )
             refs = [item.ref for item in result.bundle.items]
         except AccessDenied:

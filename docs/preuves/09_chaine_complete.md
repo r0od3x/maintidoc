@@ -400,7 +400,112 @@ produire. Le blocage est demontre, mais **pas dans le budget de 60 s**.
 
 ---
 
-## 8. Le « nombre d'elements qui baisse » n'existait pas
+## 8. Defaut 13 — le mecanisme, et pourquoi le correctif du 17 le soigne
+
+La phase 6 avait mesure un ecart de **0,276 de rappel** entre deux
+formulations de la meme question, et l'avait laisse en hypothese non
+verifiee. Les deux categories sont pourtant jumelles :
+
+| Categorie | Question | Verite terrain |
+|---|---|---|
+| `led_meaning` | « Que **signifie** le voyant orange fixe sur le SAN-LAB 2000 ? » | `SAN-2000-MANU:p2`, `ALAR:p1`, `NOTE:p1` |
+| `led_paraphrase` | « Sur le SAN-LAB 2000, a quoi **correspond** le voyant orange fixe ? » | **les memes** |
+
+### 8.1 Diagnostic
+
+En comptant, pour chaque categorie, les intrus du top 5 par type de document :
+
+| Categorie | Intrus dans le top 5 |
+|---|---|
+| `led_meaning` | **NOTE 144**, PIEGE 4, PROC 1 |
+| `led_paraphrase` | NOTE 51, MANU 14, ALAR 13, PROC 12, PIEGE 4 |
+
+Les intrus de `led_meaning` sont presque tous des `NOTE`. Il suffit alors de
+chercher les mots eux-memes dans le corpus :
+
+| Mot | Documents qui le contiennent |
+|---|---|
+| « signifie » | **10, toutes des `NOTE`** — une par modele d'equipement |
+| « correspond » | aucun document genere (3 elements du seul manuel d'origine) |
+
+Le mecanisme est la, et il n'a rien de mysterieux : **le mot qui distingue la
+formulation est le mot passe-partout du corpus.** « signifie » n'apparait que
+dans les notes techniques, il y apparait pour les dix equipements, et BM25
+remonte donc les dix — dont neuf parlent d'une autre machine. Elles chassent
+du top 5 les pages `MANU` et `ALAR` qui, elles, repondent. « correspond »
+n'apparaissant nulle part, cette formulation ne tire rien de parasite : son
+rappel est de 35/35.
+
+Ce n'est donc pas une « sensibilite a la formulation » au sens d'une
+fragilite semantique. C'est **le defaut 17 vu depuis la mesure** : la meme
+cause — des documents d'equipements voisins qui apparient le vocabulaire
+commun — observee une fois dans un dossier de preuves, une fois dans une
+campagne.
+
+### 8.2 Le correctif du defaut 17 agit dessus
+
+Si la cause est commune, la preference d'equipement doit soigner les deux. Par
+categorie, top 5 :
+
+| Categorie | succes@5 sans → avec | rappel@5 sans → avec |
+|---|---|---|
+| `led_meaning` | 0,657 → **0,829** | 0,295 → **0,586** |
+| `cross_model` | 1,000 → 1,000 | 0,333 → **0,600** |
+| `led_paraphrase` | 1,000 → 1,000 | 0,848 → 0,862 |
+| `led_action` | 0,829 → 0,829 | 0,829 → 0,829 |
+| `component` | 1,000 → 1,000 | 0,500 → 0,500 |
+
+La prediction tient : les categories qui nomment un equipement et subissaient
+l'appariement croise gagnent, les autres ne bougent pas. Le rappel de
+`led_meaning` **double presque**, et l'ecart entre les deux formulations passe
+de 0,343 a 0,171 — **divise par deux**.
+
+### 8.3 Campagne complete, 150 scenarios
+
+```bash
+python -m maintidoc.evaluation retrieval --no-dense --no-visual --top-k 20     [--prefer-equipment] --out docs/preuves/eval_p9_pref_*.json
+```
+
+| Metrique | Sans preference | Avec preference |
+|---|---|---|
+| succes@5 | 0,8667 | **0,9111** |
+| succes@10 | 0,9037 | **0,9481** |
+| Recall@5 | 0,6099 | **0,7086** |
+| Recall@10 = Recall@20 | 0,6790 | **0,8247** |
+| nDCG@5 | 0,5297 | **0,6052** |
+| MRR@10 | 0,6267 | **0,6571** |
+| Etancheite ACL | 1,000 | **1,000** |
+| Fuites | 0 | **0** |
+| Erreurs | 0 | **0** |
+| p95 | 2,0 ms | **2,0 ms** |
+
+Recall@10 et Recall@20 sont **egaux**, dans les deux colonnes : passe le rang
+10, aucune page pertinente supplementaire n'apparait. Ce n'est pas une erreur
+de recopie mais une propriete du corpus — chaque fait n'est documente que sur
+2 ou 3 pages, et ce qui n'est pas remonte dans les dix premiers rangs ne l'est
+pas du tout.
+
+**Toutes les metriques progressent, aucune ne regresse, et le cout est nul**
+(p95 inchange a 2,0 ms : un tri stable sur quelques dizaines de candidats ne
+se mesure pas). L'etancheite reste a 1,000 — preferer n'est pas filtrer, et le
+controle d'acces continue de passer avant.
+
+C'est le seul gain de qualite franc obtenu dans ce projet **sans** materiel
+supplementaire ni modele plus gros. Il vient d'avoir regarde ce que la
+recherche rendait reellement, au lieu de supposer.
+
+### 8.4 Un effet de bord mesure sur l'outillage
+
+La campagne ci-dessus a d'abord echoue : `evaluation retrieval` ouvrait
+l'index vectoriel **meme en mode purement lexical**, et le verrou exclusif du
+defaut 15 la bloquait pendant une reconstruction d'index. Une campagne qui
+n'interroge jamais l'index n'a aucune raison de l'ouvrir : elle utilise
+desormais un magasin en memoire quand `--no-dense` et `--no-visual` sont tous
+deux actifs. Trouve en lancant les deux en meme temps.
+
+---
+
+## 9. Le « nombre d'elements qui baisse » n'existait pas
 
 Les notes des phases precedentes signalaient une derive inexpliquee du nombre
 d'elements : 343, puis 342, puis 341. Verification faite, **il n'y a aucune
@@ -436,16 +541,21 @@ Le §7.2 ajoute un document, donc un element. Les comptes deviennent :
 | Elements avec du texte | **342** |
 | Elements avec une image | **46** (inchange : le piege est purement textuel) |
 
-L'index **vectoriel** reste a 341 / 46 : il n'a pas ete reconstruit, parce que
-la demonstration tourne sur la branche lexicale, qui est reconstruite a chaque
-appel depuis le corpus derive. C'est un ecart **connu et assume**, pas une
-derive : il se resorbe a la prochaine construction d'index
-(`python -m maintidoc.retrieval build`, ~9 min sur cette machine), et il
-n'affecte aucune mesure publiee ici, toutes obtenues avec `--no-dense`.
+L'index vectoriel a ete reconstruit pour rester coherent avec le corpus :
+
+```
+Index texte   : 342 points (BAAI/bge-m3, 1024d)
+Index visuel  :  46 points (CLIP ViT-B-32 + multilingual-v1, 512d)
+Documents     :  42
+Duree         : 289,6 s
+```
+
+342 = les 343 elements moins la photo sans texte, 46 = 45 schemas + 1 photo.
+Les deux index et le corpus concordent.
 
 ---
 
-## 9. Parcours verifie
+## 10. Parcours verifie
 
 ```
 check_access
@@ -462,10 +572,10 @@ Conforme aux trois plafonds de la section 9 : 3 appels MCP, 6 appels modele,
 
 ---
 
-## 10. Etat des tests
+## 11. Etat des tests
 
 ```
-341 passed, 34 deselected
+346 passed, 35 deselected
 ```
 
 Dont, pour cette phase :
@@ -473,7 +583,7 @@ Dont, pour cette phase :
 | Fichier | Tests | Ce qu'il protege |
 |---|---|---|
 | `test_phase9_injection.py` | 5 | un document ne sort pas de son encadrement |
-| `test_phase9_equipement.py` | 7 | la preference trie reellement, et ne jette rien |
+| `test_phase9_equipement.py` | 8 | la preference trie reellement, ne jette rien, et la campagne la mesure |
 | `test_phase9_citations.py` | 6 | la reference collee, et la question de clarification |
 | `test_phase9_approbation.py` | 5 | l'attente traverse le processus, le refus est le defaut |
 | `test_phase9_piege.py` | 5 | le document piege reste present, declare et extractible |
@@ -483,7 +593,7 @@ d'injection et pour le defaut 17.
 
 ---
 
-## 11. Ce que cette phase n'a pas resolu
+## 12. Ce que cette phase n'a pas resolu
 
 | Limite | Nature |
 |---|---|
@@ -492,7 +602,7 @@ d'injection et pour le defaut 17.
 | Le 3B ne certifie pas | qualite de modele |
 | Branche visuelle au niveau du hasard (defaut 8) | CLIP inadapte au trait technique |
 | Reordonnanceur nuisible (defaut 9) | mesure etablie, branche desactivee |
-| Sensibilite a la formulation (defaut 13) | mecanisme non diagnostique |
+
 
 La preference d'equipement **ne survit pas** au reordonnanceur cross-encodeur,
 qui retrie par score. C'est sans consequence ici puisqu'il est desactive par

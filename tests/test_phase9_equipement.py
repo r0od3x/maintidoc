@@ -132,3 +132,40 @@ def test_an_unknown_prefix_leaves_the_order_untouched(retriever):
         NOTE, PRINCIPAL, prefer_documents="SAN-9999", top_k=6
     )
     assert [c.ref for c in absent.candidates] == [c.ref for c in without.candidates]
+
+
+# --- la campagne doit pouvoir mesurer les deux --------------------------
+
+
+def test_the_campaign_can_measure_both_with_and_without_preference():
+    """Sinon l'effet du correctif du defaut 17 n'est pas reproductible.
+
+    Les chiffres publies (succes@5 0,8667 -> 0,9111 sur 150 scenarios) ne
+    valent que si la commande qui les produit existe. Ce test garde le
+    cablage : `equipment_codes` vide = comportement d'avant, non vide =
+    preference appliquee.
+    """
+    from maintidoc.evaluation.harness import run_retrieval
+    from maintidoc.evaluation.scenarios import Scenario
+
+    seen: list[str | None] = []
+
+    class _Spy:
+        def retrieve(self, question, principal, *, prefer_documents=None, top_k=8, **kw):
+            seen.append(prefer_documents)
+            raise RuntimeError("arret volontaire : seul le cablage est teste")
+
+    scenario = Scenario(
+        scenario_id="s1",
+        kind="led_meaning",
+        question="Que signifie le voyant orange fixe sur le SAN-LAB 2000 ?",
+        groups=("maintenance", "maintenance_san"),
+        relevant=("SAN-2000-MANU:p2",),
+    )
+
+    run_retrieval(_Spy(), [scenario])
+    assert seen == [None], "sans codes, aucune preference ne doit etre passee"
+
+    seen.clear()
+    run_retrieval(_Spy(), [scenario], equipment_codes=["SAN-2000", "UPS-500"])
+    assert seen == ["SAN-2000"], "avec codes, le modele nomme doit etre prefere"
