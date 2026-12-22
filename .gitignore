@@ -31,3 +31,8 @@ Thumbs.db
 
 # Base MLflow locale (artefact déexécution)
 mlflow.db
+
+# Dossiers de cours et archives — hors projet
+TPREDAGHALBI/
+MaintiDoc_SAN.zip
+mlflow.db

@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     minio_endpoint: str = "http://127.0.0.1:9000"
     minio_access_key: SecretStr = SecretStr("")
     minio_secret_key: SecretStr = SecretStr("")
+    minio_bucket: str = "maintidoc"
+    minio_secure: bool = False
 
     # --- Security (phases 6-8) -------------------------------------------
     jwt_secret: SecretStr = SecretStr("")

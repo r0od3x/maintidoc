@@ -16,8 +16,16 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ingestion = ["pymupdf>=1.24,<2", "pillow>=10.4,<12"]
-retrieval = ["qdrant-client>=1.11,<2", "sentence-transformers>=3.0,<6"]
+# `pytesseract` est le pont vers le moteur Tesseract installe sur la machine.
+# Il etait importe sans etre declare : chaque `uv sync` le supprimait.
+ingestion = ["pymupdf>=1.24,<2", "pillow>=10.4,<12", "pytesseract>=0.3.10,<1"]
+# `qdrant-client` apporte numpy et le client vectoriel ; il est requis des que
+# l'on indexe, meme avec des embeddings factices, donc il sort de l'extra qui
+# tire torch.
+retrieval = ["qdrant-client>=1.11,<2"]
+embeddings = ["sentence-transformers>=3.0,<6"]
+# Phase 1 : metadonnees PostgreSQL et objets MinIO (cahier des charges §3).
+infra = ["psycopg[binary]>=3.2,<4", "minio>=7.2,<8"]
 agent = ["langgraph>=0.2,<2", "langchain-core>=0.3,<2", "ollama>=0.3,<1"]
 mcp = ["mcp>=1.2,<2"]
 
@@ -41,9 +49,10 @@ pythonpath = ["src"]
 # millions de parametres. Deux de ces modules dans un meme processus epuisent
 # la memoire de la machine de developpement : ils sont exclus par defaut et
 # lances separement, un module a la fois.
-addopts = "-m 'not models'"
+addopts = "-m 'not models and not infra'"
 markers = [
     "models: necessite les modeles telecharges ; lancer module par module",
+    "infra: necessite PostgreSQL et MinIO joignables ; ignores sinon",
 ]
 
 [tool.ruff]

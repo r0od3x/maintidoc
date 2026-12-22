@@ -86,12 +86,49 @@ class DocumentRecord(BaseModel):
         return sum(self.element_counts.values())
 
 
-class CorpusStore:
-    """Elements, binaries and ingestion records for one derived corpus."""
+class MetadataStore(Protocol):
+    """Document registry and element metadata.
 
-    def __init__(self, root: Path) -> None:
+    Implemented twice: on the filesystem (JSON + JSONL, the default, offline)
+    and on PostgreSQL (phase 1, `ingestion.backends`). Same methods, same
+    Pydantic contracts in and out, so the pipeline above never learns which.
+    """
+
+    def save_record(self, record: DocumentRecord) -> None: ...
+
+    def record_for(self, document_id: str) -> DocumentRecord | None: ...
+
+    def records(self) -> list[DocumentRecord]: ...
+
+    def find_by_sha256(self, sha256: str) -> DocumentRecord | None: ...
+
+    def has_elements(self, document_id: str) -> bool: ...
+
+    def write_elements(self, document_id: str, elements: list[Element]) -> None: ...
+
+    def read_elements(self, document_id: str) -> list[Element]: ...
+
+    def iter_all_elements(self) -> Iterator[Element]: ...
+
+
+class CorpusStore:
+    """Elements, binaries and ingestion records for one derived corpus.
+
+    `content` and `metadata` are injectable so phase 1 can swap the filesystem
+    for MinIO and PostgreSQL without touching a single caller. Left unset, the
+    behaviour is exactly what it was: everything under `root`.
+    """
+
+    def __init__(
+        self,
+        root: Path,
+        *,
+        content: ContentStore | None = None,
+        metadata: MetadataStore | None = None,
+    ) -> None:
         self.root = root
-        self.content = LocalContentStore(root)
+        self.content = content or LocalContentStore(root)
+        self.metadata = metadata
         self.elements_dir = root / "elements"
         self.registry_path = root / "documents.json"
 
@@ -101,22 +138,29 @@ class CorpusStore:
         return json.loads(self.registry_path.read_text(encoding="utf-8"))
 
     def record_for(self, document_id: str) -> DocumentRecord | None:
+        if self.metadata is not None:
+            return self.metadata.record_for(document_id)
         raw = self._registry().get(document_id)
         return DocumentRecord.model_validate(raw) if raw else None
 
     def records(self) -> list[DocumentRecord]:
+        if self.metadata is not None:
+            return self.metadata.records()
         return [DocumentRecord.model_validate(v) for v in self._registry().values()]
 
     def is_up_to_date(self, document_id: str, sha256: str) -> bool:
         """True when these exact bytes were already ingested and persisted."""
         record = self.record_for(document_id)
-        return (
-            record is not None
-            and record.sha256 == sha256
-            and self._elements_path(document_id).is_file()
-        )
+        if record is None or record.sha256 != sha256:
+            return False
+        if self.metadata is not None:
+            return self.metadata.has_elements(document_id)
+        return self._elements_path(document_id).is_file()
 
     def save_record(self, record: DocumentRecord) -> None:
+        if self.metadata is not None:
+            self.metadata.save_record(record)
+            return
         registry = self._registry()
         registry[record.document_id] = record.model_dump(mode="json")
         self.registry_path.parent.mkdir(parents=True, exist_ok=True)
@@ -126,12 +170,17 @@ class CorpusStore:
         )
 
     def find_by_sha256(self, sha256: str) -> DocumentRecord | None:
+        if self.metadata is not None:
+            return self.metadata.find_by_sha256(sha256)
         return next((r for r in self.records() if r.sha256 == sha256), None)
 
     def _elements_path(self, document_id: str) -> Path:
         return self.elements_dir / (document_id.replace("/", "_") + ".jsonl")
 
     def write_elements(self, document_id: str, elements: list[Element]) -> None:
+        if self.metadata is not None:
+            self.metadata.write_elements(document_id, elements)
+            return
         path = self._elements_path(document_id)
         path.parent.mkdir(parents=True, exist_ok=True)
         lines = [
@@ -140,6 +189,8 @@ class CorpusStore:
         path.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
 
     def read_elements(self, document_id: str) -> list[Element]:
+        if self.metadata is not None:
+            return self.metadata.read_elements(document_id)
         path = self._elements_path(document_id)
         if not path.is_file():
             return []
@@ -150,5 +201,8 @@ class CorpusStore:
         ]
 
     def iter_all_elements(self) -> Iterator[Element]:
+        if self.metadata is not None:
+            yield from self.metadata.iter_all_elements()
+            return
         for record in sorted(self.records(), key=lambda r: r.document_id):
             yield from self.read_elements(record.document_id)

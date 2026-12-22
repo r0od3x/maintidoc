@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 from maintidoc.config import CORPUS_DIR, get_settings
+from maintidoc.ingestion.backends import backend_summary, build_corpus_store
 from maintidoc.ingestion.manifest import CorpusManifest
 from maintidoc.ingestion.ocr import default_engine
 from maintidoc.ingestion.pipeline import IngestionPipeline
@@ -24,8 +25,8 @@ DEFAULT_DERIVED = CORPUS_DIR / "derived"
 
 def _pipeline(args: argparse.Namespace) -> tuple[IngestionPipeline, CorpusManifest, CorpusStore]:
     manifest = CorpusManifest.from_file(args.manifest)
-    store = CorpusStore(args.derived)
     settings = get_settings()
+    store = build_corpus_store(args.derived, settings)
     ocr = default_engine(
         enabled=args.ocr,
         binary=args.tesseract or settings.tesseract_cmd,
@@ -42,6 +43,11 @@ def _pipeline(args: argparse.Namespace) -> tuple[IngestionPipeline, CorpusManife
 
 def cmd_ingest(args: argparse.Namespace) -> int:
     pipeline, manifest, _ = _pipeline(args)
+    # Dire ou l'on ecrit avant d'ecrire : une bascule silencieuse de backend
+    # rend un resultat d'evaluation incomparable au precedent.
+    backends = backend_summary()
+    print(f"Objets      : {backends['objets']}")
+    print(f"Metadonnees : {backends['metadonnees']}")
     results = pipeline.ingest_corpus(manifest, force=args.force, only=args.document)
 
     failures = 0
