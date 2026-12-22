@@ -20,10 +20,22 @@ OLLAMA_MODELS=D:/ollama/models D:/ollama/ollama run qwen2.5vl:7b "ok"
 MAINTIDOC_VLM_MODEL=qwen2.5vl:7b   --no-dense --no-visual --no-rerank --lexical-check --warmup
 ```
 
-`--no-dense` n'est pas un aveu de faiblesse, c'est un **resultat mesure** :
-sur ce corpus la branche lexicale fait mieux que la dense (nDCG@5 0,533 contre
-0,495 ; p95 4,6 ms contre 751 ms), et elle libere la memoire qui permet au 7B
-de tourner. Dire pourquoi, pas s'en excuser.
+`--no-dense` n'est pas un aveu de faiblesse, mais **ne pas le survendre non
+plus**. L'arbitrage mesure sur 150 scenarios, preference d'equipement active :
+
+| | Lexical seul | Dense + lexical |
+|---|---|---|
+| succes@5 | 0,911 | **0,970** |
+| Recall@20 | 0,825 | **0,879** |
+| nDCG@5 | **0,605** | 0,580 |
+| MRR@10 | **0,657** | 0,601 |
+| p95 | **2,0 ms** | 235 ms |
+
+Le lexical **classe mieux et repond 100 fois plus vite** ; le dense **trouve
+davantage**. La raison de couper le dense ici n'est donc pas qu'il serait
+mauvais, c'est qu'il **occupe la memoire dont le 7B a besoin** : sans lui, la
+generation certifie. Formuler ainsi, c'est defendable ; dire « le lexical est
+meilleur » tout court ne l'est pas.
 
 ---
 
@@ -165,9 +177,10 @@ Chiffres a avoir en tete :
 | | Valeur |
 |---|---|
 | Scenarios evalues | 150 |
-| succes@5 / succes@10 | 0,970 / 1,000 |
-| Etancheite ACL | **1,000** (0 fuite) |
-| p95 de recherche | 312 ms (dense) · **4,6 ms** (lexical) |
+| succes@5 / succes@10 | **0,970 / 1,000** |
+| Recall@20 · nDCG@5 | 0,879 · 0,580 |
+| Etancheite ACL | **1,000** (0 fuite sur 150) |
+| p95 de recherche | 235 ms (dense) · **2,0 ms** (lexical) |
 | Chaine complete | **33–39 s** / budget 60 s |
 | Tests | **345** |
 

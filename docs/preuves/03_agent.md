@@ -263,8 +263,10 @@ elle est mesuree des deux cotes.
 > de cette conclusion est fausse. Le 7B ne plantait pas a cause de sa taille,
 > mais **uniquement a cote de BGE-M3** : les deux mesures ci-dessus portent
 > toutes les deux sur une configuration ou l'encodeur dense est charge. Avec
-> `--no-dense` — que la mesure de la phase 6 justifie par ailleurs, la branche
-> lexicale faisant mieux ici — le 7B certifie ses reponses en **33 a 39 s**.
+> `--no-dense` — l'encodeur dense n'est alors jamais charge — le 7B certifie
+> ses reponses en **33 a 39 s**. Le dense n'est pas coupe parce qu'il serait
+> mauvais (il trouve plus : succes@5 0,970 contre 0,911) mais parce qu'il
+> occupe la memoire dont le modele a besoin.
 > Voir [09_chaine_complete.md](09_chaine_complete.md) §5.
 >
 > L'erreur de raisonnement vaut d'etre nommee : les deux configurations

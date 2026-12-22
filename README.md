@@ -41,9 +41,9 @@ Chiffres mesurés, pas estimés :
 | | Valeur |
 |---|---|
 | Scénarios évalués | **150** |
-| succès@5 / succès@10 | 0,911 / 0,948 (lexical + préférence d'équipement) |
+| succès@5 / succès@10 | **0,970 / 1,000** (dense + lexical + préférence) |
 | Étanchéité ACL | **1,000** — 0 fuite |
-| p95 de recherche | **2,0 ms** (lexical) · 312 ms (dense) |
+| p95 de recherche | **2,0 ms** (lexical) · 235 ms (dense) |
 | Chaîne complète | **33–39 s** / budget 60 s |
 | Tests | **346** hors modèles |
 

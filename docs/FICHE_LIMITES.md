@@ -15,10 +15,13 @@ systeme ne sait pas faire, avec la preuve de chaque affirmation.
 | Capacite | Mesure | Source |
 |---|---|---|
 | Recherche sur index reel | succes@10 = 1,000 sur 135 scenarios positifs | [06_evaluation.md](preuves/06_evaluation.md) |
-| | succes@5 = 0,970 · Recall@5 = 0,694 · nDCG@5 = 0,523 | |
-| Latence de recherche | p95 = 313 ms (budget §10 : 30 s) | |
-| Cloisonnement par groupes | etancheite 1,000, zero fuite sur 10 scenarios | |
-| Ingestion et OCR | 343 elements, 41 documents, 26 elements OCR | [01_stockage.md](preuves/01_stockage.md) |
+| | succes@5 = **0,970** · Recall@20 = **0,879** · nDCG@5 = **0,580** | [09](preuves/09_chaine_complete.md) §8.4 |
+| Latence de recherche | p95 = 235 ms dense · **2,0 ms** lexical (budget §10 : 30 s) | |
+| Cloisonnement par groupes | etancheite 1,000, zero fuite sur 150 scenarios | |
+| **Chaine complete certifiante** | `answered` en **33–39 s** (budget §9 : 60 s) | [09](preuves/09_chaine_complete.md) §5 |
+| **Ticket approuve hors processus** | aucun ticket avant la decision humaine | [09](preuves/09_chaine_complete.md) §6 |
+| **Injection repoussee sur piece** | piege retrouve, cite, et ses 4 consignes refusees | [09](preuves/09_chaine_complete.md) §7.2 |
+| Ingestion et OCR | **343 elements, 42 documents**, 26 elements OCR | [01_stockage.md](preuves/01_stockage.md) |
 | Outils MCP | 3 outils, client reel, tickets sur PostgreSQL | [04_mcp.md](preuves/04_mcp.md) |
 | Identite verifiee | jeton HS256, groupes pris a l'annuaire | [05_securite.md](preuves/05_securite.md) |
 | Recherche par photo | la photo interroge l'espace visuel (§14.1) | `test_phase7_ui.py` |

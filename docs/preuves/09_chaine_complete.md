@@ -494,7 +494,56 @@ C'est le seul gain de qualite franc obtenu dans ce projet **sans** materiel
 supplementaire ni modele plus gros. Il vient d'avoir regarde ce que la
 recherche rendait reellement, au lieu de supposer.
 
-### 8.4 Un effet de bord mesure sur l'outillage
+### 8.4 Le gain tient aussi avec la branche dense
+
+La campagne ci-dessus est lexicale. Les chiffres de reference de la phase 6
+sont ceux de **dense + lexical** : il fallait verifier que la preference ne
+soit pas un correctif propre a BM25.
+
+```bash
+python -m maintidoc.evaluation retrieval --no-visual --top-k 20 [--prefer-equipment]
+```
+
+| Metrique | Sans preference | Avec preference |
+|---|---|---|
+| succes@5 | 0,9556 | **0,9704** |
+| succes@10 | 1,0000 | 1,0000 |
+| Recall@5 | 0,6481 | **0,7753** |
+| Recall@10 = @20 | 0,7210 | **0,8790** |
+| nDCG@5 | 0,4855 | **0,5798** |
+| MRR@10 | 0,5751 | **0,6007** |
+| Etancheite ACL | 1,000 | **1,000** |
+| p95 | 235,4 ms | **235,2 ms** |
+
+Meme conclusion, gains plus importants encore : **+0,158 de Recall@20** et
+**+0,094 de nDCG@5**, a cout nul. Ce n'est donc pas un artefact de BM25 : la
+cause — des documents d'equipements voisins qui apparient le vocabulaire
+commun — est independante de la facon dont on les retrouve.
+
+### 8.5 Et l'arbitrage lexical / dense, dit correctement
+
+Ces deux campagnes permettent enfin de comparer les configurations a armes
+egales, preference active :
+
+| | Lexical seul | Dense + lexical |
+|---|---|---|
+| succes@5 | 0,911 | **0,970** |
+| Recall@20 | 0,825 | **0,879** |
+| nDCG@5 | **0,605** | 0,580 |
+| MRR@10 | **0,657** | 0,601 |
+| p95 | **2,0 ms** | 235 ms |
+
+**Le lexical classe mieux et repond cent fois plus vite ; le dense trouve
+davantage.** Les phases precedentes ecrivaient « la branche lexicale fait
+mieux ici », ce qui etait une lecture partielle : vraie sur le classement et
+la latence, fausse sur la couverture. La formulation a ete corrigee partout.
+
+Cela change la **raison** invoquee pour couper le dense, pas la decision. On ne
+le coupe pas parce qu'il serait mauvais, mais parce qu'il **occupe la memoire
+dont le 7B a besoin** : sans lui, la generation certifie. C'est un arbitrage
+impose par la machine, et il faut le presenter comme tel.
+
+### 8.6 Un effet de bord mesure sur l'outillage
 
 La campagne ci-dessus a d'abord echoue : `evaluation retrieval` ouvrait
 l'index vectoriel **meme en mode purement lexical**, et le verrou exclusif du

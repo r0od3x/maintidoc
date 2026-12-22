@@ -132,9 +132,11 @@ sur qui ne plante pas impose un chargement a froid dans la fenetre mesuree.
 > chercher (BGE-M3 seul) → rendre BGE-M3 → charger le modele ». Cet ordre
 > n'est le seul viable que si **BGE-M3 doit etre charge**. Or la mesure de la
 > phase 6, deja disponible quand ces lignes ont ete ecrites, montrait la
-> branche lexicale meilleure ici (nDCG@5 0,533 contre 0,495 ; p95 4,6 ms
-> contre 751 ms). Sans branche dense, aucun encodeur n'est charge, le
-> prechauffage redevient possible, et le chargement sort du budget.
+> branche lexicale **competitive** ici — meilleure en classement et en
+> latence (nDCG@5 0,533 contre 0,495 ; p95 4,6 ms contre 751 ms), moins bonne
+> en couverture. Assez competitive, en tout cas, pour qu'on envisage de s'en
+> contenter. Sans branche dense, aucun encodeur n'est charge, le prechauffage
+> redevient possible, et le chargement sort du budget.
 >
 > Mesure : `answered` en **33,0 / 34,5 / 38,9 s**, trois executions, budget de
 > 60 s tenu. Le mur n'etait pas la machine, c'etait une hypothese non
