@@ -71,6 +71,18 @@ def seed(repository: MaintenanceRepository, *, seed_value: int = 20261120) -> in
             )
 
     first = equipment_id_for(ALL_MODELS[0].label)
+
+    # Semer deux fois la meme base doit converger, pas echouer. La cle
+    # d'idempotence ci-dessous suffit pour une base creee par ce code, mais pas
+    # pour une base deja semee par la version qui n'en posait aucune : la cle
+    # n'y designe rien, et la collision sur `ticket_id` remonterait encore.
+    # L'existence est donc verifiee sur l'identifiant lui-meme.
+    already = repository.connection.execute(
+        "select 1 from tickets where ticket_id = ?", ("TCK-SEED00001",)
+    ).fetchone()
+    if already:
+        return count
+
     repository.insert_ticket(
         Ticket(
             ticket_id="TCK-SEED00001",
@@ -82,6 +94,12 @@ def seed(repository: MaintenanceRepository, *, seed_value: int = 20261120) -> in
             ),
             status=TicketStatus.OPEN,
             created_by="chef-maint",
+            # Semer deux fois la meme base doit converger, pas echouer.
+            # `insert_ticket` sait deja rendre un ticket existant plutot que de
+            # lever, mais seulement si une cle d'idempotence le designe : sans
+            # elle, le `ticket_id` fixe faisait echouer tout second `--seed`,
+            # et la contrainte UNIQUE remontait jusqu'a l'operateur.
+            idempotency_key="seed:TCK-SEED00001",
         )
     )
     return count

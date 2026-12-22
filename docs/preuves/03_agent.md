@@ -157,3 +157,123 @@ La qualification de bout en bout, qui exige l'index reel :
 trois sorties du graphe (`answer` / `clarify` / `draft_ticket`), arret
 declenche par budget sur une vraie generation, reprise apres interruption
 humaine. Les mesures de la phase 2 les precedent.
+
+---
+
+# Qualification de bout en bout (index reel, modele reel)
+
+Index reel (342 points texte), `qwen2.5vl` via Ollama, RTX 3050 4 Go
+(3,2 Gio disponibles). Reranker desactive : la phase 2 a mesure qu'il evince
+la reponse et coute 43,9 s, soit l'essentiel du budget avant generation.
+
+## 9. Sorties obtenues sur execution reelle
+
+| # | Issue | Duree | Appels | Ce que ca prouve |
+|---|---|---|---|---|
+| 1 | `budget_exceeded` | **60,387 s** | 1 modele | **le correctif du §9, en production** |
+| 2 | `needs_clarification` | 34,77 s | 1 modele | reponse + verification, dans le budget |
+| 3 | `needs_clarification` + MCP | 29,30 s | 1 modele, **1 MCP** | branche `consult_history` |
+| 4 | `failed` | 13,05 s | 1 modele | panne d'infrastructure, arret propre |
+
+### Sortie 1 — le budget arrete une vraie generation
+
+```
+Issue : budget_exceeded  Budget depasse : secondes de traitement (limite 60.0)
+Budgets : {'model_calls': 1, 'retrieval_rounds': 1, 'elapsed_seconds': 60.387}
+Parcours : check_access -> retrieve (tour 1) -> compose -> arret: budget_exceeded
+```
+
+C'est exactement le defaut de la section 2, pris sur le fait. **Avec le code
+d'origine, cette execution aurait rendu `answered` a 60,4 s**, en violation
+silencieuse du §9.
+
+### Pourquoi 60 s ne suffisent pas : c'est de l'arithmetique
+
+Debit mesure sur le 3B, RTX 3050 :
+
+| Etape | Debit | Cout |
+|---|---|---|
+| Prompt | 82,8 tok/s | 1 500 tokens → **18 s** |
+| Generation | **15,0 tok/s** | `num_predict=900` → **jusqu'a 60 s** |
+
+Une reponse de pleine longueur coute donc ~78 s. Le depassement n'est pas une
+variance : il est previsible au token pres.
+
+Consequence pour le **p95 < 30 s du §10** : meme une reponse courte de 300
+tokens coute 20 s de generation ; avec un dossier reduit a 2 000 caracteres
+(8 s de prompt) on atteint ~28 s. **La cible du sujet n'est tenable sur 4 Go de
+VRAM qu'avec un dossier reduit et des reponses breves.**
+
+### Sortie 2 — reponse correcte, mais non certifiee
+
+Dossier reduit a 2 200 caracteres, verification lexicale : **34,77 s**, dans le
+budget. Contenu exact :
+
+> « Le voyant orange fixe sur le SAN-LAB 2000 signifie : avertissement
+> thermique sur le controleur A. Cette signification est propre a ce modele. »
+
+C'est mot pour mot ce que dit le tableau, avec trois sources citees.
+
+## 10. Les deux sorties non atteintes, et pourquoi
+
+`answered` et `draft_ticket` n'ont **pas** ete obtenues sur modele reel. Le
+`_after_verify` ne redige un ticket que depuis une reponse `ANSWERED` — une
+reponse qui n'a pas tenu ne doit pas devenir une demande de maintenance — donc
+la seconde depend de la premiere.
+
+### Le 3B ne certifie pas ses propres reponses
+
+Sur une question fermee dont la reponse est une phrase explicite du corpus
+(« Un voyant orange impose-t-il un arret immediat ? » → « Non. »), le 3B
+**repond correctement** :
+
+> « Le voyant orange sur le SAN-LAB 2000 signifie un avertissement thermique
+> sur le controleur A. **Il n'impose pas un arret immediat.** »
+
+puis rend `needs_clarification` en se justifiant ainsi :
+
+> « Il n'y a pas de mention directe sur le voyant orange sur le SAN-LAB 2000
+> dans les sources fournies. »
+
+**C'est faux, et cela contredit la phrase qu'il vient d'ecrire.** Releve
+`top_k` de 6 a 14 pour verifier que ce n'etait pas le tableau manquant :
+verdict inchange. Ce n'est donc ni la recuperation ni le prompt, mais une
+limite de capacite du modele 3B.
+
+### Le 7B ne se charge pas a cote de la recuperation
+
+| Configuration | Tampon hote reclame | Resultat |
+|---|---|---|
+| 7B + BGE-M3 + CLIP | 3 223 148 544 o (3,2 Go) | OOM |
+| 7B + BGE-M3 (sans CLIP) | 1 288 535 040 o (1,29 Go) | OOM |
+
+Retirer CLIP divise le besoin par 2,5 — et ne suffit pas. Sur cette machine
+(15,8 Go de RAM, 4 Go de VRAM) **le 7B ne coexiste pas avec les encodeurs de
+recuperation dans le meme processus**, alors qu'il tournait seul en phase 0
+(162,9 s).
+
+### Le resultat a retenir
+
+Sur 4 Go de VRAM : **le modele qui tient le budget du §9 ne certifie pas ses
+reponses, et celui qui les certifierait ne se charge pas.** C'est une
+validation de l'hypothese materielle du §11 plus nette que la seule latence, et
+elle est mesuree des deux cotes.
+
+Le graphe lui-meme n'est pas en cause : son enchainement, l'interruption et la
+reprise sont verrouilles par les tests unitaires, qui les exercent sur un
+modele scripte. Ce qui manque est une execution reelle, pas une preuve de
+correction.
+
+## 11. Deux limites relevees pendant la qualification
+
+1. **Le point de reprise n'est pas durable.** `MaintiDocGraph` utilise
+   `MemorySaver` : une approbation en attente ne vit que dans le processus qui
+   l'a creee et ne survit pas a un redemarrage. L'interruption est
+   structurellement correcte, mais « aucune creation sans approbation » est
+   une promesse a tenir aussi apres une coupure. Un `SqliteSaver` s'impose
+   avant le deploiement de la phase 7.
+
+2. **Types non enregistres au checkpoint.** LangGraph signale la
+   deserialisation de `Principal`, `BudgetTracker`, `Modality`,
+   `RetrievalBranch` et `EvidenceBundle`, et annonce qu'il la bloquera. A
+   traiter en meme temps que le point precedent.

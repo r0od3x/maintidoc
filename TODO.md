@@ -75,7 +75,7 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 | Cause de l'echec visuel identifiee | ✅ | **17 vecteurs distincts pour 46 figures**, 10 identiques au pixel |
 | Quelle branche trouve la reponse | ✅ | **BM25 seule** ; dense hors top 40 |
 
-## Phase 3 — Orchestration agentique 🟡
+## Phase 3 — Orchestration agentique 🟡 (bloquee par le materiel)
 
 | Tache | Etat | Mesure |
 |---|---|---|
@@ -84,9 +84,12 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 | **Budget 60 s applique** | ✅ | verifie **apres** l'appel, transport borne au temps restant |
 | **6 appels modele comptes** | ✅ | le verificateur de citations etait **non compte** |
 | Budgets appliques au client, pas au noeud | ✅ | `agent/metering.py`, **15 tests** |
-| Trois sorties (reponse / clarification / ticket) | ⬜ | attend l'index reel |
-| Arret sur budget provoque | ⬜ | attend l'index reel |
-| Reprise apres interruption | ⬜ | attend l'index reel |
+| **Arret sur budget, execution reelle** | ✅ | **60,387 s**, le correctif pris sur le fait |
+| Sortie `needs_clarification` | ✅ | 34,77 s, reponse correcte et citee |
+| Sortie `failed` (panne reelle) | ✅ | 13,05 s, arret propre et diagnostique |
+| Branche MCP `consult_history` | ✅ | 29,30 s, 1 appel MCP |
+| Sortie `answered` | 🔴 **materiel** | le 3B ne certifie pas ses reponses |
+| Sortie `draft_ticket` + reprise | 🔴 **materiel** | exige `ANSWERED` ; 7B en OOM a cote de BGE-M3 |
 
 ## Phase 4 — Connecter MCP 🟡
 
@@ -121,9 +124,11 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 |---|---|---|---|
 | ~~1~~ | ~~Budget 60 s non applique~~ — **corrige** : verification apres l'appel + transport borne ([03_agent.md](docs/preuves/03_agent.md)) | `agent/metering.py` | 3 ✅ |
 | ~~3~~ | ~~Identifiants OCR non normalises~~ — **corrige** : decoupage lettres/chiffres ([02_recherche.md](docs/preuves/02_recherche.md)) | `retrieval/lexical.py` | 2 ✅ |
-| 2 | `agent ask --seed` non idempotent | `mcp_server/seed.py:74` | 4 |
+| ~~2~~ | ~~`--seed` non idempotent~~ — **corrige** : existence verifiee sur `ticket_id`, **4 tests**. Premier correctif incomplet : la cle d'idempotence ne couvrait que les bases neuves | `mcp_server/seed.py` | 4 ✅ |
 | 7 | **Corpus duplique entre backends** : ingerer vers PostgreSQL puis lire en JSON local donne un corpus perime d'apparence valide, sans avertissement. L'OCR avait ete perdu ainsi | `ingestion/backends.py` | 1 |
 | 8 | **Branche visuelle au niveau du hasard** sur ce corpus (figures identiques). Decision a prendre : la conserver, la ponderer, ou documenter la limite | `retrieval/retriever.py` | 6 |
+| 10 | **Point de reprise non durable** : `MemorySaver` — une approbation en attente ne survit pas a un redemarrage | `agent/graph.py` | 7 |
+| 11 | **Le 3B ne certifie pas ses reponses** : repond juste puis rend `needs_clarification` en se contredisant. Le 7B ne se charge pas a cote de BGE-M3 (OOM) | materiel | 7 |
 | 9 | **Reranker generique nuit** a la precision et coute 43,9 s (> p95 30 s du §10). Cible du fine-tuning phase 6 | `retrieval/rerank.py` | 6 |
 | 4 | Comptage modele **faux** — le verificateur de citations appelait le modele par citation sans etre compte. **Corrige** au client | `agent/metering.py` | 3 ✅ |
 | ~~5~~ | ~~`--recreate` corrompait l'index~~ — `delete_collection()` laissait `storage.sqlite` en mode local ; le message du garde-fou **renvoyait vers la commande qui detruisait l'index**. **Corrige** : purge avant ouverture, **5 tests** | `retrieval/store.py` | 2 ✅ |
@@ -132,7 +137,7 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 ## Etat permanent
 
 ```
-219 passed, 21 deselected   ·   ruff : propre
+223 passed, 21 deselected   ·   ruff : propre
 PostgreSQL 16.10 sur 127.0.0.1:5433 (lance a la main, ne survit pas au redemarrage)
 Ollama sur 127.0.0.1:11434 — qwen2.5vl:3b par defaut (.env)
 ```
