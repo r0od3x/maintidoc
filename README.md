@@ -488,29 +488,51 @@ Une réponse en `insufficient_evidence` ou `needs_clarification` **ne peut pas**
 donner lieu à un ticket : une affirmation que ses sources ne soutiennent pas ne
 devient pas une demande d'intervention.
 
-### Contrainte mémoire mesurée
+### Contrainte mémoire : mesurée, puis levée
 
-Sur la machine de développement, **BGE-M3 et le reranker ne tiennent pas
-ensemble en mémoire** : charger `bge-reranker-v2-m3` après `bge-m3` lève un
-`MemoryError` (et, via le fichier de pagination Windows, une `OSError 1455`).
-Les deux pèsent environ 568 millions de paramètres chacun, en float32.
+**Constat initial (2026-11).** Sur la machine de développement, BGE-M3 et le
+reranker ne tenaient pas ensemble en mémoire : charger `bge-reranker-v2-m3`
+après `bge-m3` levait un `MemoryError` et, via le fichier de pagination
+Windows, une `OSError 1455`. Les deux pèsent environ 568 millions de
+paramètres chacun, en float32.
 
 C'est précisément l'hypothèse matérielle que le cahier des charges (§11)
-demande de valider par mesure — avec ici un résultat négatif, à consigner tel
-quel plutôt qu'à contourner en silence.
+demande de valider par mesure. Le résultat était négatif et a été consigné tel
+quel plutôt que contourné en silence.
 
-Conséquences, déjà prises en compte :
+**Diagnostic (2026-12-21).** La cause n'était pas les modèles. `OSError 1455`
+signifie « le fichier de pagination est insuffisant » : deux modèles de 2,3 Go
+tiennent sans peine dans les 15,8 Go de la machine. Ce qui manquait, c'était la
+place pour que le fichier d'échange grandisse — le disque système était plein
+(4,6 Go libres, puis 92 Mo pendant un chargement du VLM).
 
-- **toutes les branches de recherche sont optionnelles.** Une configuration
-  lexicale + reranker répond sans charger BGE-M3 et tient en mémoire ;
-- **les modèles se chargent une fois et se partagent.** La première version des
-  tests construisait un `Retriever` par test, rechargeant BGE-M3 à chaque fois ;
-  le service de la phase 8 devra charger au démarrage, jamais par requête ;
-- les tests modèles sont séparés par module.
+Correctif : fichier d'échange déplacé sur un autre volume avec une **taille
+fixe** (16–32 Go), hibernation désactivée (6,3 Go rendus), environnement Python
+déplacé hors du disque système.
 
-Pistes pour la suite, à trancher avant la phase 5 (le VLM est plus gros
-encore) : augmenter le fichier de pagination, quantifier les modèles, passer
-le reranker en ONNX, ou le sortir dans un service distinct.
+**Mesure après correctif (2026-12-22)** — les deux modèles chargés dans le même
+processus :
+
+| Étape | RSS | Mémoire disponible |
+|---|---|---|
+| départ | 0,21 Go | 6,32 Go |
+| BGE-M3 chargé (8,8 s) | 0,77 Go | 6,77 Go |
+| **les deux chargés** (+21,6 s) | **3,36 Go** | 4,39 Go |
+| après inférence conjointe | 4,58 Go | **3,28 Go** |
+
+Les deux modèles coexistent, avec 3,28 Go encore disponibles. **Aucune
+quantification, aucun export ONNX et aucun service séparé n'ont été
+nécessaires.**
+
+Ce qui reste vrai et a été conservé :
+
+- **toutes les branches de recherche restent optionnelles** — utile pour
+  isoler la contribution de chacune lors de l'évaluation ;
+- **les modèles se chargent une fois et se partagent.** Le service de l'API
+  devra charger au démarrage, jamais par requête ;
+- les tests modèles restent séparés par module.
+
+Détail et journaux : [`docs/preuves/02_recherche.md`](docs/preuves/02_recherche.md).
 
 ## Ingestion : ce qui a été corrigé
 

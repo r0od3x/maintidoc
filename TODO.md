@@ -1,0 +1,133 @@
+# MaintiDoc — Tableau de bord
+
+Mis a jour : **2026-12-22** · Position : **phases 2–3 sur 7** (feuille de route
+officielle) · Plan complet : [docs/PLAN_ACHEVEMENT.md](docs/PLAN_ACHEVEMENT.md)
+
+Legende : ✅ fait et **prouve par execution** · 🟡 code ecrit, pas encore
+execute · ⬜ pas commence · 🔴 bloque par une cause externe
+
+---
+
+## Vue d'ensemble
+
+| # | Phase officielle | Etat | Preuve |
+|---|---|---|---|
+| 0 | Preparer la machine | ✅ **termine** | [00_machine.md](docs/preuves/00_machine.md) |
+| 1 | Industrialiser le stockage vectoriel | ✅ **3 criteres sur 4** | [01_stockage.md](docs/preuves/01_stockage.md) |
+| 2 | Ameliorer la recherche | 🟡 **en cours** | [02_recherche.md](docs/preuves/02_recherche.md) |
+| 3 | Orchestration agentique | 🟡 qualifier | — |
+| 4 | Connecter MCP | 🟡 qualifier | — |
+| 5 | Securite et gouvernance | ⬜ | — |
+| 6 | Evaluation et fine-tuning | ⬜ | — |
+| 7 | Deploiement et produit final | ⬜ | — |
+
+---
+
+## Phase 0 — Preparer la machine ✅
+
+| Tache | Etat | Mesure |
+|---|---|---|
+| Fichier d'echange deplace sur D: | ✅ | `D:\pagefile.sys` 16–32 Go fixes |
+| Hibernation desactivee | ✅ | 6,3 Go rendus |
+| Environnement Python sur D: | ✅ | `D:\maintidoc\venv` |
+| Ollama + modeles | ✅ | `qwen2.5vl:3b` et `:7b` sur D: |
+| Tesseract + langue `fra` | ✅ | 5.4.0, `['eng','fra','osd']` |
+| Test d'acceptation disque | ✅ | 7B : C: **stable a 8,1 Go** (avant : 0,09 Go) |
+| Gain inattendu | ✅ | 7B **229,6 s → 162,9 s** ; tests 91 s → 38,7 s |
+
+## Phase 1 — Stockage vectoriel ✅ 3/4
+
+| Tache | Etat | Mesure |
+|---|---|---|
+| `MinioContentStore` + `PostgresMetadataStore` | ✅ ecrits | ruff propre |
+| `CorpusStore` injectable | ✅ | 192 tests inchanges |
+| `docker/compose.infra.yaml` | ✅ ecrit | volumes sur D: |
+| Dependances non declarees corrigees | ✅ | survit a `uv sync` |
+| **Ingestion vers PostgreSQL** | ✅ | **41 documents, 317 elements** |
+| **Idempotence sur vrai serveur** | ✅ | **41/41 ignores** |
+| **Persistance apres redemarrage** | ✅ | 41 / 317 intacts |
+| **Filtre ACL servi par index GIN** | ✅ | `Bitmap Index Scan on elements_acl_idx` |
+| **Persistance des index** | ✅ | 316 + 46 points sur **3 processus** |
+| **Provenance complete** | ✅ | **0** element incomplet sur 317 |
+| Tests infra | ✅ | **6 passed**, 3 ignores (MinIO) |
+| Stockage objet S3 | 🔴 | **MinIO archive** — HTTP 410, 0 binaire |
+| Qdrant en mode serveur | 🔴 | **Docker → virtualisation BIOS** |
+
+> Defaut trouve par l'execution : ma cle etrangere imposait d'ecrire le
+> document avant ses elements, ce qui detruisait la reprise sur incident
+> (l'enregistrement est le marqueur de validation). Retiree. **Invisible en
+> test unitaire.**
+
+## Phase 2 — Ameliorer la recherche 🟡
+
+| Tache | Etat | Mesure |
+|---|---|---|
+| Recherche hybride dense + BM25 + visuelle | ✅ | 3 branches, fusion RRF |
+| Tableaux extraits et dedupliques | ✅ | hors du corps de texte |
+| Double verification des citations | ✅ | structurelle + semantique |
+| **OCR execute pour de vrai** | ✅ | **317 → 343 elements**, 26 OCR, 28 s |
+| OCR : identifiant lu dans la figure | ✅ | `SAN-LAB2000 orange orange rouge` |
+| Coexistence BGE-M3 + reranker | ✅ | **3,36 Go** les deux charges, 3,28 Go libres |
+| **Identifiants OCR normalises pour BM25** | ✅ | `SAN-LAB2000` partage `lab` + `2000`, **7 tests** |
+| Index reel BGE-M3 (fini le `--fake`) | 🟡 **en cours** | 2 echecs : 64 dim ≠ 1024, puis `--recreate` corrompait — **corrige** |
+| **Effet du reranker, mesure** | ⬜ | ligne de base de la phase 6 |
+| Question en francais → bonne figure | ⬜ | exige par le sujet |
+
+## Phase 3 — Orchestration agentique 🟡
+
+| Tache | Etat | Mesure |
+|---|---|---|
+| Graphe LangGraph complet | ✅ | 8 noeuds, checkpointer |
+| Execution avec un vrai VLM | ✅ | bout en bout, citation correcte |
+| **Budget 60 s applique** | ✅ | verifie **apres** l'appel, transport borne au temps restant |
+| **6 appels modele comptes** | ✅ | le verificateur de citations etait **non compte** |
+| Budgets appliques au client, pas au noeud | ✅ | `agent/metering.py`, **15 tests** |
+| Trois sorties (reponse / clarification / ticket) | ⬜ | attend l'index reel |
+| Arret sur budget provoque | ⬜ | attend l'index reel |
+| Reprise apres interruption | ⬜ | attend l'index reel |
+
+## Phase 4 — Connecter MCP 🟡
+
+| Tache | Etat | Mesure |
+|---|---|---|
+| 3 outils + jeton d'approbation | ✅ | teste hors ligne |
+| Serveur MCP joint par un vrai client | ⬜ | — |
+| Les 6 refus rejoues en direct | ⬜ | — |
+| **`--seed` idempotent** | 🔴 **defaut** | `UNIQUE constraint failed` |
+| Tickets sur PostgreSQL | ⬜ | SQL deja portable |
+
+## Phases 5 a 7 ⬜
+
+| Phase | Principaux manques |
+|---|---|
+| 5 — Securite | OIDC/JWT, RBAC, **aucune journalisation dans `src/`**, injections sur 3 canaux |
+| 6 — Evaluation | 150 scenarios, Recall@5 / nDCG@5 / MRR@10, fine-tuning 3 bras |
+| 7 — Produit | Docker, Streamlit, fiche de limites, soutenance |
+
+---
+
+## Bloquants pour toi
+
+| # | Bloquant | Debloque | Action |
+|---|---|---|---|
+| 1 | Virtualisation desactivee dans le BIOS | Docker → Qdrant serveur, phase 7 | redemarrer → **F10** → System Configuration → Virtualization Technology → Enabled |
+| 2 | MinIO archive en amont | stockage objet | choisir SeaweedFS ou Garage — **le code ne change pas** |
+
+## Defauts ouverts
+
+| # | Defaut | Ou | Phase |
+|---|---|---|---|
+| ~~1~~ | ~~Budget 60 s non applique~~ — **corrige** : verification apres l'appel + transport borne ([03_agent.md](docs/preuves/03_agent.md)) | `agent/metering.py` | 3 ✅ |
+| ~~3~~ | ~~Identifiants OCR non normalises~~ — **corrige** : decoupage lettres/chiffres ([02_recherche.md](docs/preuves/02_recherche.md)) | `retrieval/lexical.py` | 2 ✅ |
+| 2 | `agent ask --seed` non idempotent | `mcp_server/seed.py:74` | 4 |
+| 4 | Comptage modele **faux** — le verificateur de citations appelait le modele par citation sans etre compte. **Corrige** au client | `agent/metering.py` | 3 ✅ |
+| ~~5~~ | ~~`--recreate` corrompait l'index~~ — `delete_collection()` laissait `storage.sqlite` en mode local ; le message du garde-fou **renvoyait vers la commande qui detruisait l'index**. **Corrige** : purge avant ouverture, **5 tests** | `retrieval/store.py` | 2 ✅ |
+| 6 | Le controle de dimension n'intervient qu'**apres** le chargement du modele : 6 min 29 perdues avant le refus | `retrieval/store.py:187` | 2 |
+
+## Etat permanent
+
+```
+219 passed, 21 deselected   ·   ruff : propre
+PostgreSQL 16.10 sur 127.0.0.1:5433 (lance a la main, ne survit pas au redemarrage)
+Ollama sur 127.0.0.1:11434 — qwen2.5vl:3b par defaut (.env)
+```
