@@ -39,6 +39,9 @@ from maintidoc.retrieval import (
     build_text_embedder,
     build_visual_encoder,
 )
+from maintidoc.security.audit import AuditEvent, AuditLog
+from maintidoc.security.audit import configure as configure_audit
+from maintidoc.security.identity import IdentityError, TokenIssuer, resolve_principal
 
 DEFAULT_DERIVED = CORPUS_DIR / "derived"
 DEFAULT_DB = CORPUS_DIR / "derived" / "maintenance.sqlite3"
@@ -54,6 +57,57 @@ def _service(args: argparse.Namespace) -> MaintenanceService:
         repository,
         ApprovalSigner(secret, ttl_seconds=settings.approval_token_ttl_seconds),
     )
+
+
+def _principal(args: argparse.Namespace, audit: AuditLog) -> Principal:
+    """Etablit l'identite. Par jeton si un jeton est fourni, sinon declaree.
+
+    Les deux chemins ne se valent pas et le journal le dit. Avec `--token`,
+    l'identite est verifiee et les groupes viennent de l'annuaire du serveur.
+    Sans jeton, l'appelant declare ses propres droits : c'est le defaut que
+    cette phase corrige, conserve uniquement pour que les demonstrations hors
+    fournisseur restent possibles, et trace comme tel a chaque execution.
+    """
+    if args.token:
+        settings = get_settings()
+        secret = settings.jwt_secret.get_secret_value()
+        if not secret:
+            raise IdentityError(
+                "MAINTIDOC_JWT_SECRET absent : impossible de verifier un jeton"
+            )
+        repository = MaintenanceRepository(args.database)
+        try:
+            principal = resolve_principal(
+                args.token,
+                issuer=TokenIssuer(secret),
+                directory=repository,
+            )
+            audit.write(
+                AuditEvent.IDENTITY_VERIFIED,
+                user_id=principal.user_id,
+                groups=sorted(principal.groups),
+                reason="Jeton verifie, groupes lus dans l'annuaire",
+            )
+            return principal
+        finally:
+            repository.close()
+
+    principal = Principal(
+        user_id=args.user, groups=frozenset(args.groups or ())
+    )
+    audit.write(
+        AuditEvent.IDENTITY_SELF_ASSERTED,
+        user_id=principal.user_id,
+        allowed=True,
+        reason="Identite declaree par l'appelant, non verifiee",
+        groups=sorted(principal.groups),
+    )
+    print(
+        "ATTENTION : identite declaree par l'appelant (--groups). "
+        "Utiliser --token pour une identite verifiee.",
+        file=sys.stderr,
+    )
+    return principal
 
 
 def cmd_ask(args: argparse.Namespace) -> int:
@@ -88,6 +142,22 @@ def cmd_ask(args: argparse.Namespace) -> int:
         max_evidence_chars=settings.max_evidence_chars,
         max_images=settings.max_images,
     )
+    configure_audit()
+    audit = AuditLog()
+    try:
+        principal = _principal(args, audit)
+    except IdentityError as exc:
+        audit.access_denied(user_id=args.user or "?", reason=str(exc))
+        print(f"Identite refusee : {exc}")
+        return 5
+    audit.write(
+        AuditEvent.QUESTION_RECEIVED,
+        user_id=principal.user_id,
+        equipment_id=args.equipment,
+        question_length=len(args.question),
+        groups=sorted(principal.groups),
+    )
+
     # The budget is built before the client, because the client is wrapped in
     # it: a model call that does not pass through the tracker is not counted,
     # and the grounding checker makes one call per citation.
@@ -106,7 +176,7 @@ def cmd_ask(args: argparse.Namespace) -> int:
 
     state = initial_state(
         args.question,
-        Principal(user_id=args.user, groups=frozenset(args.groups or ())),
+        principal,
         budget,
         equipment_id=args.equipment,
         wants_ticket=args.ticket,
@@ -158,6 +228,11 @@ def build_parser() -> argparse.ArgumentParser:
     ask = subparsers.add_parser("ask", help="Poser une question au workflow complet")
     ask.add_argument("question")
     ask.add_argument("--user", default="tech-san")
+    ask.add_argument(
+        "--token",
+        help="Jeton de session (python -m maintidoc.security token --user X). "
+             "Identite verifiee et groupes lus dans l'annuaire du serveur.",
+    )
     ask.add_argument("--groups", nargs="*", default=["maintenance", "maintenance_san"])
     ask.add_argument("--equipment", help="Identifiant d'equipement pour l'historique MCP")
     ask.add_argument("--ticket", action="store_true", help="Preparer un ticket")

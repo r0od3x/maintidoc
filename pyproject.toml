@@ -12,6 +12,10 @@ license = { text = "Proprietary" }
 dependencies = [
     "pydantic>=2.9,<3",
     "pydantic-settings>=2.5,<3",
+    # Verification des jetons de session (§9). Presente jusqu'ici de facon
+    # transitive via `mcp` : s'appuyer sur la dependance d'un tiers pour une
+    # brique de securite, c'est la perdre le jour ou ce tiers change d'avis.
+    "pyjwt>=2.9,<3",
     "pyyaml>=6.0,<7",
 ]
 
