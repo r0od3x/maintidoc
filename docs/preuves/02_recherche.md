@@ -272,3 +272,164 @@ FAILED test_the_index_reopens_after_a_dimension_change
 
 L'index corrompu a ete sauvegarde avant correction ; il ne contenait que
 l'index factice et une reconstruction partielle, tous deux reproductibles.
+
+## 6. Effet du reranker, mesure — resultat negatif
+
+Ligne de base de la phase 6. La question de reference est celle du sujet :
+
+> « Que signifie le voyant orange fixe sur le SAN-LAB 2000 ? »
+
+Index reel : **342 points texte** (BGE-M3, 1024d) et **46 points visuels**
+(CLIP, 512d) sur 41 documents, OCR inclus.
+
+### Les deux configurations
+
+| Rang | `--no-rerank` | avec reranker |
+|---|---|---|
+| 1 | SAN-R240-NOTE *(mauvais equipement)* | SAN-2000-NOTE |
+| 2 | **SAN-2000-MANU OCR figure** | SAN-2200-NOTE *(mauvais)* |
+| 3 | SAN-2000-NOTE | SAN-3000-NOTE *(mauvais)* |
+| 4 | **SAN-2000-MANU p02_text_01** | SAN-R120-NOTE *(mauvais)* |
+| 5 | SAN-2200-NOTE *(mauvais)* | SAN-R240-NOTE *(mauvais)* |
+| 6 | SAN-3000-NOTE *(mauvais)* | OND-300-NOTE *(mauvaise famille)* |
+| Latence fusion→preuves | **772 ms** | **43 867 ms** |
+
+Le reranker **degrade** le resultat : il evince l'element OCR et le renvoi au
+tableau, et remplit les six places par des « Note technique » quasi
+identiques portant sur six equipements differents.
+
+### Ce n'est pas un defaut de tri
+
+Premiere hypothese : un tri inverse. Verification en scorant directement les
+passages, le modele ayant par ailleurs donne 0,8085 contre 0,0004 sur une
+paire propre. Le tri est correct ; le modele juge vraiment ainsi.
+
+| Score | Element |
+|---|---|
+| 0,999866 | SAN-2000-NOTE — bon equipement, mais du remplissage |
+| **0,996201** | SAN-2200-NOTE — **mauvais equipement**, presque le meme score |
+| 0,724517 | OND-300-NOTE — **mauvaise famille** |
+| 0,438859 | SAN-2000-MANU p02_text_01 — renvoi au tableau |
+| **0,244958** | **SAN-2000-MANU p02_table_01 — la reponse** |
+
+### La reponse attendue est un tableau
+
+```
+| Voyant | Etat | Signification | Action documentaire |
+| orange | fixe | avertissement thermique sur le controleur A | verifier la ventilation ... |
+```
+
+Le cross-encoder la note **quatre fois plus bas** qu'une note portant sur le
+mauvais equipement. Un modele entraine sur des paires question/reponse en
+langue naturelle lit un tableau markdown delimite par des barres comme un
+texte peu fluent, sans recouvrement avec la question, alors que les notes en
+prose sont pleines de vocabulaire de forme interrogative.
+
+### Le point le plus serieux
+
+Le tableau **etait** candidat : BM25 le classe 17e des 20 qu'il verse a la
+fusion. Il a donc atteint la fusion, puis **le reranking l'a sorti du dossier
+de preuves**. Le composant ajoute pour ameliorer la precision est celui qui
+perd la reponse.
+
+Et **43,9 s de reranking a elles seules depassent le p95 < 30 s du §10**, avant
+le moindre appel au VLM.
+
+### Pourquoi c'est une bonne nouvelle pour la phase 6
+
+Le corpus est construit pour exiger la discrimination de l'identifiant : les
+huit premiers resultats BM25 sont des notes portant sur **huit equipements
+differents**. La docstring de `rerank.py` annonce precisement cette fonction —
+« laquelle de dix phrases quasi identiques parle de *ce* modele » — et la
+mesure montre que le modele generique ne la remplit pas.
+
+Le fine-tuning de la phase 6 (§5, 800 a 1500 triplets) a donc une **raison
+mesuree** et non supposee, et deux cibles nommees : les tableaux, et la
+discrimination des identifiants. La ligne de base contre laquelle le mesurer
+est ici.
+
+## 7. Quelle branche trouve reellement la reponse ?
+
+Meme question, rang de l'element qui contient vraiment la reponse
+(`SAN-2000-MANU:p2:p02_table_01`) dans chaque branche :
+
+| Branche | Rang du tableau |
+|---|---|
+| Dense (BGE-M3, 1024d) | **hors du top 40** |
+| Lexicale (BM25) | **17** — dans les 20 qu'elle verse a la fusion |
+| Reranker | score 0,245 → **evince du dossier** |
+
+**BM25 est la seule branche qui recupere la reponse.** C'est un resultat
+inattendu et il justifie la conception hybride par sa composante la moins
+couteuse : un systeme purement dense, comme la plupart des tutoriels RAG en
+proposent, rendrait cette question **sans reponse** sur ce corpus.
+
+Les cinq premiers resultats denses sont des notes portant sur cinq equipements
+differents — le meme mode d'echec que les huit premiers de BM25. Les elements
+OCR, eux, ressortent aux rangs 6, 7 et 10 en dense : le texte lu dans les
+figures est bien represente.
+
+## 8. Branche visuelle : question en francais → figure
+
+Exigence du sujet. Trois questions en francais, rang de la figure attendue
+parmi les 46 :
+
+| Question | Figure attendue | Rang |
+|---|---|---|
+| « facade du SAN-LAB 2000 et position des voyants » | `SAN-2000-MANU:p02_fig_01` | **37 / 46** |
+| « chemins redondants du SAN-LAB 2000 » | `SAN-2000-MANU:p02_fig_02` | **15 / 46** |
+| « facade de l'onduleur ONDULEUR-LAB 300 » | `OND-300-MANU:p02_fig_01` | **18 / 46** |
+
+Le hasard donnerait environ 23. **La branche visuelle fonctionne au niveau du
+hasard**, alors meme que la premiere question reprend presque mot pour mot la
+legende de la figure attendue : « FIG-01 : facade du SAN-LAB 2000 et position
+des indicateurs ».
+
+### La cause n'est pas le modele, c'est le corpus
+
+Similarite cosinus entre paires de figures :
+
+| Mesure | Visuel (CLIP) | Texte (BGE-M3) |
+|---|---|---|
+| moyenne | **0,7480** | 0,5473 |
+| mediane | 0,7806 | — |
+| paires > 0,95 | **26,7 %** | — |
+
+Et le chiffre decisif : **17 vecteurs distincts pour 46 figures**.
+
+```
+1.0000  SAN-R240-PROC:p01_fig_01  ==  SAN-2000-PROC:p01_fig_01
+1.0000  SAN-R240-PROC:p01_fig_01  ==  OND-300-PROC:p01_fig_01   <- autre famille
+```
+
+Dix documents partagent une figure « circuit documentaire » **identique au
+pixel pres**, huit en partagent une autre. La legende distingue les
+equipements, l'image non. Aucun encodeur d'images ne peut separer ce qui est
+litteralement la meme image.
+
+Pire : cette figure dupliquee est celle qui **domine le haut du classement
+pour les trois questions**. Un vecteur generique partage par dix documents se
+place au centre de l'espace et se retrouve donc proche de n'importe quelle
+requete — un hub, au sens de la litterature sur la recherche vectorielle.
+
+### Ce qui porte reellement l'information des figures
+
+Deux choses, et aucune n'est l'encodeur d'images :
+
+1. **la legende**, texte natif, indexee dans l'espace texte ;
+2. **le texte OCR**, qui recupere l'identifiant *a l'interieur* de l'image —
+   et qui, lui, differe bien d'un equipement a l'autre
+   (`SAN-LAB2000 orange orange rouge` contre `ONDULEURLAB300 orange rouge`).
+
+C'est la justification mesuree du travail OCR de la section 2 et de la
+normalisation des identifiants de la section 4 : sur ce corpus, **l'OCR fait
+le travail que la branche visuelle ne fait pas**.
+
+### Verification faite avant de conclure
+
+Un premier relevé semblait montrer des legendes incoherentes — une figure de
+`SAN-2000-PROC` decrivant un « UPS-RACK 3000 ». C'etait un defaut de mon
+script de mesure, qui indexait les elements par `element_id` seul alors que
+`p01_fig_01` n'est pas unique entre documents : la derniere lecture ecrasait
+les precedentes. Attribution corrigee, **les 46 legendes sont correctes et
+distinctes**. Le corpus n'est pas en cause ; seule l'image l'est.

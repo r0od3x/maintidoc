@@ -1,6 +1,6 @@
 # MaintiDoc — Tableau de bord
 
-Mis a jour : **2026-12-22** · Position : **phases 2–3 sur 7** (feuille de route
+Mis a jour : **2026-12-22** · Position : **phase 3 sur 7** (feuille de route
 officielle) · Plan complet : [docs/PLAN_ACHEVEMENT.md](docs/PLAN_ACHEVEMENT.md)
 
 Legende : ✅ fait et **prouve par execution** · 🟡 code ecrit, pas encore
@@ -58,7 +58,7 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 > (l'enregistrement est le marqueur de validation). Retiree. **Invisible en
 > test unitaire.**
 
-## Phase 2 — Ameliorer la recherche 🟡
+## Phase 2 — Ameliorer la recherche ✅
 
 | Tache | Etat | Mesure |
 |---|---|---|
@@ -69,9 +69,11 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 | OCR : identifiant lu dans la figure | ✅ | `SAN-LAB2000 orange orange rouge` |
 | Coexistence BGE-M3 + reranker | ✅ | **3,36 Go** les deux charges, 3,28 Go libres |
 | **Identifiants OCR normalises pour BM25** | ✅ | `SAN-LAB2000` partage `lab` + `2000`, **7 tests** |
-| Index reel BGE-M3 (fini le `--fake`) | 🟡 **en cours** | 2 echecs : 64 dim ≠ 1024, puis `--recreate` corrompait — **corrige** |
-| **Effet du reranker, mesure** | ⬜ | ligne de base de la phase 6 |
-| Question en francais → bonne figure | ⬜ | exige par le sujet |
+| Index reel BGE-M3 (fini le `--fake`) | ✅ | **342 pts texte** (1024d) + 46 visuels, 274 s |
+| **Effet du reranker, mesure** | ✅ | **degrade** : evince la reponse ; 772 ms → **43 867 ms** |
+| Question en francais → bonne figure | ✅ | **echec mesure** : rangs 37/46, 15/46, 18/46 (hasard ≈ 23) |
+| Cause de l'echec visuel identifiee | ✅ | **17 vecteurs distincts pour 46 figures**, 10 identiques au pixel |
+| Quelle branche trouve la reponse | ✅ | **BM25 seule** ; dense hors top 40 |
 
 ## Phase 3 — Orchestration agentique 🟡
 
@@ -120,6 +122,9 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 | ~~1~~ | ~~Budget 60 s non applique~~ — **corrige** : verification apres l'appel + transport borne ([03_agent.md](docs/preuves/03_agent.md)) | `agent/metering.py` | 3 ✅ |
 | ~~3~~ | ~~Identifiants OCR non normalises~~ — **corrige** : decoupage lettres/chiffres ([02_recherche.md](docs/preuves/02_recherche.md)) | `retrieval/lexical.py` | 2 ✅ |
 | 2 | `agent ask --seed` non idempotent | `mcp_server/seed.py:74` | 4 |
+| 7 | **Corpus duplique entre backends** : ingerer vers PostgreSQL puis lire en JSON local donne un corpus perime d'apparence valide, sans avertissement. L'OCR avait ete perdu ainsi | `ingestion/backends.py` | 1 |
+| 8 | **Branche visuelle au niveau du hasard** sur ce corpus (figures identiques). Decision a prendre : la conserver, la ponderer, ou documenter la limite | `retrieval/retriever.py` | 6 |
+| 9 | **Reranker generique nuit** a la precision et coute 43,9 s (> p95 30 s du §10). Cible du fine-tuning phase 6 | `retrieval/rerank.py` | 6 |
 | 4 | Comptage modele **faux** — le verificateur de citations appelait le modele par citation sans etre compte. **Corrige** au client | `agent/metering.py` | 3 ✅ |
 | ~~5~~ | ~~`--recreate` corrompait l'index~~ — `delete_collection()` laissait `storage.sqlite` en mode local ; le message du garde-fou **renvoyait vers la commande qui detruisait l'index**. **Corrige** : purge avant ouverture, **5 tests** | `retrieval/store.py` | 2 ✅ |
 | 6 | Le controle de dimension n'intervient qu'**apres** le chargement du modele : 6 min 29 perdues avant le refus | `retrieval/store.py:187` | 2 |
