@@ -14,11 +14,11 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 |---|---|---|---|
 | 0 | Preparer la machine | ✅ **termine** | [00_machine.md](docs/preuves/00_machine.md) |
 | 1 | Industrialiser le stockage vectoriel | ✅ **3 criteres sur 4** | [01_stockage.md](docs/preuves/01_stockage.md) |
-| 2 | Ameliorer la recherche | 🟡 **en cours** | [02_recherche.md](docs/preuves/02_recherche.md) |
-| 3 | Orchestration agentique | 🟡 qualifier | — |
-| 4 | Connecter MCP | 🟡 qualifier | — |
-| 5 | Securite et gouvernance | ⬜ | — |
-| 6 | Evaluation et fine-tuning | ⬜ | — |
+| 2 | Ameliorer la recherche | ✅ **mesure, 3 resultats negatifs** | [02_recherche.md](docs/preuves/02_recherche.md) |
+| 3 | Orchestration agentique | 🟡 **bloque materiel** (defaut 11) | [03_agent.md](docs/preuves/03_agent.md) |
+| 4 | Connecter MCP | ✅ **client reel + PostgreSQL** | [04_mcp.md](docs/preuves/04_mcp.md) |
+| 5 | Securite et gouvernance | ✅ **identite verifiee, audit** | [05_securite.md](docs/preuves/05_securite.md) |
+| 6 | Evaluation et fine-tuning | 🟡 **recherche mesuree, reponses bloquees** | [06_evaluation.md](docs/preuves/06_evaluation.md) |
 | 7 | Deploiement et produit final | ⬜ | — |
 
 ---
