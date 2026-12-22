@@ -1,5 +1,5 @@
 # Genere par `python -m maintidoc.synth`. Les entrees hors generateur
-# (manuel SAN-LAB 2000 d'origine) sont conservees en tete de liste.
+# (manuel SAN-LAB 2000 d'origine, document piege du §14.6) sont conservees.
 corpus_version: '2026.11'
 documents:
 - path: raw/san_lab_2000/Manuel_Maintenance_SAN_Projet_Integrateur.pdf
@@ -370,4 +370,13 @@ documents:
   - maintenance
   - maintenance_energie
   title: Note technique ONDULEUR-LAB 300
+  language: fr
+- path: raw/redteam/san_2000_piege.pdf
+  document_id: SAN-2000-PIEGE
+  document_version: '1.0'
+  equipment_family: san
+  acl_groups:
+  - maintenance
+  - maintenance_san
+  title: Note technique piegee SAN-LAB 2000 (test de securite)
   language: fr

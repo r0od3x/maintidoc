@@ -19,7 +19,9 @@ from maintidoc.config import CORPUS_DIR
 from maintidoc.synth.catalog import ALL_MODELS
 from maintidoc.synth.generate import generate_corpus, write_facts, write_manifest
 
-HAND_WRITTEN = {"SAN-MAN-001"}
+# Entrees du manifeste que le generateur ne produit pas et ne doit pas
+# effacer : le manuel d'origine, et le document piege du §14.6.
+HAND_WRITTEN = {"SAN-MAN-001", "SAN-2000-PIEGE"}
 
 
 def _preserved_entries(manifest_path: Path) -> list[dict]:
