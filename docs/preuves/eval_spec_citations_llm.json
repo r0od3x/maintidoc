@@ -1,20 +1,52 @@
 {
   "scenarios": 10,
   "verificateur": "llm:qwen2.5vl:7b",
-  "citations_totales": 29,
+  "citations_totales": 21,
   "validite_structurelle": 1.0,
-  "soutien_des_citations": 0.7586,
+  "soutien_des_citations": 0.8095,
   "seuil_90_atteint": false,
   "verdicts": {
-    "supported": 22,
-    "unsupported": 7
+    "supported": 17,
+    "unsupported": 4
   },
   "abstentions": 0,
-  "citations_jugees": 29,
-  "soutien_sur_jugees": 0.7586,
-  "refutees": 7,
-  "erreurs": 0,
-  "erreurs_detail": [],
+  "citations_jugees": 21,
+  "soutien_sur_jugees": 0.8095,
+  "refutees": 4,
+  "refutations_detail": [
+    {
+      "scenario": "textuel_000",
+      "reference": "SAN-2000-PROC:p2:p02_text_01",
+      "verdict": "unsupported",
+      "justification": "Le passage ne mentionne pas le voyant vert ni sa signification spécifique au SAN-LAB 2000. Il décrit plutôt des étapes de documentation et de vérification générales du système sans faire référence à la signification du voyant vert.",
+      "equipement_attendu": "S"
+    },
+    {
+      "scenario": "textuel_004",
+      "reference": "SAN-2200-PROC:p2:p02_text_01",
+      "verdict": "unsupported",
+      "justification": "Le passage ne mentionne pas le voyant vert ni sa signification spécifique au SAN-LAB 2200. Il décrit plutôt des étapes de procédure pour documenter l'état du SAN-LAB 2200 sans le manipuler.",
+      "equipement_attendu": "S"
+    },
+    {
+      "scenario": "textuel_006",
+      "reference": "SAN-2200-MANU:p2:p02_text_01",
+      "verdict": "unsupported",
+      "justification": "Le passage ne mentionne pas spécifiquement le voyant bleu clignotant du SAN-LAB 2200 ni ne suggère de consulter le manuel de maintenance pour obtenir une interprétation des signaux lumineux. Il ne fournit pas d'informations spécifiques sur le voyant bleu clignotant et ne recommande pas de consulter le manuel de maintenance pour obtenir une interprétation précise des signaux lumineux.",
+      "equipement_attendu": "S"
+    },
+    {
+      "scenario": "textuel_006",
+      "reference": "SAN-2200-PROC:p2:p02_text_01",
+      "verdict": "unsupported",
+      "justification": "Le passage ne mentionne pas le voyant bleu clignotant du SAN-LAB 2200 ni ne donne de recommandations spécifiques concernant sa lecture ou son interprétation.",
+      "equipement_attendu": "S"
+    }
+  ],
+  "erreurs": 1,
+  "erreurs_detail": [
+    "MalformedAnswer: Reponse non conforme a AnswerV1 : 1 validation error for AnswerV1\n  Invalid JSON: EOF while parsing a string at line 58 column 38 [type=json_invalid, input_value='{\\n  \"status\": \"needs_cl...步澄清，以确认', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/json_invalid"
+  ],
   "modele": "qwen2.5vl:7b",
   "echantillon": "10 des 70 scenarios repondables"
 }

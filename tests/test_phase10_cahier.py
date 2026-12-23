@@ -314,3 +314,87 @@ def test_the_refutation_detail_is_capped():
     payload = report.as_dict()
     assert payload["refutees"] == 40
     assert len(payload["refutations_detail"]) == 20
+
+
+def test_the_expected_equipment_is_the_whole_code_not_its_first_letter():
+    """Le champ que la campagne de 35 minutes devait remplir, et qui rendait « S ».
+
+    `detect_model` rend une **chaine** — `SAN-2000` — et le code en prenait
+    `[0]`. Les quatre refutations de la campagne portent donc toutes
+    `equipement_attendu: "S"`.
+
+    La garde qui existait deja ne pouvait pas le voir : elle construisait le
+    dictionnaire a la main puis l'affirmait, sans jamais executer la ligne
+    fautive. Celle-ci appelle `run_citations` pour de vrai, avec des faux
+    minimaux, pour que la ligne s'execute.
+    """
+    from maintidoc.contracts.answer import AnswerV1, Citation
+    from maintidoc.evaluation.scenarios import Scenario
+    from maintidoc.evaluation.spec import run_citations
+
+    reference = "SAN-2000-PROC:p2:p02_text_01"
+
+    class _Check:
+        ref = reference
+        justification = "le passage ne mentionne pas le voyant"
+
+        class verdict:
+            value = "unsupported"
+
+    class _Grounding:
+        checker = "faux"
+        checks = [_Check()]
+        adequate: list = []
+        inadequate = [_Check()]
+
+    class _Structural:
+        verified_refs = [reference]
+
+    class _Outcome:
+        answer = AnswerV1(
+            status="answered",
+            answer="Le voyant vert fixe signale un fonctionnement nominal.",
+            citations=[
+                Citation(
+                    document_id="SAN-2000-PROC", page=2, element_id="p02_text_01"
+                )
+            ],
+            uncertainties=[],
+            clarification_question=None,
+            proposed_action=None,
+        )
+        structural = _Structural()
+        grounding = _Grounding()
+
+    class _Answerer:
+        def answer(self, bundle):
+            return _Outcome()
+
+    class _Retriever:
+        def retrieve(self, question, principal, *, prefer_documents=None, top_k=8):
+            # Le contrat reel : une **chaine** de prefixe, jamais une liste.
+            assert prefer_documents is None or isinstance(prefer_documents, str)
+            self.seen = prefer_documents
+
+            class _Result:
+                bundle = None
+
+            return _Result()
+
+    scenario = Scenario(
+        scenario_id="textuel_000",
+        kind="textuel",
+        question="Que signifie le voyant vert fixe sur le SAN-LAB 2000 ?",
+        groups=("maintenance_san",),
+    )
+    report = run_citations(
+        _Retriever(), _Answerer(), [scenario], equipment_codes=["SAN-2000"]
+    )
+
+    detail = report.as_dict()["refutations_detail"]
+    assert len(detail) == 1, report.as_dict().get("erreurs_detail")
+    assert detail[0]["equipement_attendu"] == "SAN-2000", (
+        "le code complet, pas sa premiere lettre"
+    )
+    assert len(detail[0]["equipement_attendu"]) > 1
+    assert detail[0]["document_cite"] == "SAN-2000-PROC"

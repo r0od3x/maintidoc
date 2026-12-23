@@ -414,10 +414,18 @@ def run_citations(
                         "verdict": check.verdict.value,
                         "justification": check.justification,
                         # La citation vient-elle du meme equipement que la
-                        # reponse ? C'est l'hypothese a verifier : une source
-                        # corroborante d'un modele voisin n'appuie pas, a elle
-                        # seule, une affirmation portant sur un autre.
-                        "equipement_attendu": prefer[0] if prefer else "",
+                        # reponse ? C'etait l'hypothese a verifier. La premiere
+                        # campagne a enregistre « S » pour les quatre
+                        # refutations : `detect_model` rend une **chaine**, pas
+                        # une liste, et `prefer[0]` en prenait la premiere
+                        # lettre. Le champ etait donc sans valeur, et la
+                        # mesure qu'il devait porter, perdue — alors meme que
+                        # c'est pour lui que la campagne avait ete relancee.
+                        "equipement_attendu": prefer or "",
+                        # Ce que la mesure a effectivement montre, une fois le
+                        # champ lisible : les citations refutees portent le bon
+                        # equipement et la mauvaise page.
+                        "document_cite": check.ref.split(":", 1)[0],
                     }
                     for check in outcome.grounding.inadequate
                 ]
