@@ -18,12 +18,12 @@ import streamlit as st
 
 from maintidoc.config import CORPUS_DIR, get_settings
 from maintidoc.contracts.principal import Principal
+from maintidoc.mcp_server.repository import MaintenanceRepository
 from maintidoc.retrieval.retriever import AccessDenied
 from maintidoc.security.audit import AuditEvent, AuditLog
 from maintidoc.security.audit import configure as configure_audit
 from maintidoc.security.identity import (
     IdentityError,
-    StaticGroupDirectory,
     TokenIssuer,
     resolve_principal,
 )
@@ -75,15 +75,40 @@ def _principal_from_sidebar() -> tuple[Principal | None, str, bool]:
         secret = settings.jwt_secret.get_secret_value()
         if not secret:
             return None, "MAINTIDOC_JWT_SECRET absent : aucun jeton verifiable.", True
+        # L'annuaire est la base de maintenance, pas une liste figee.
+        #
+        # Cette ligne appelait `StaticGroupDirectory()` sans argument : le
+        # mode jeton levait donc `TypeError` et n'avait jamais fonctionne.
+        # Un annuaire vide aurait ete a peine mieux — tout porteur de jeton
+        # aurait ete authentifie sans aucun groupe, donc sans rien lire.
+        #
+        # Le depot expose `groups_of` : il satisfait le protocole
+        # `GroupDirectory` tel quel, et c'est lui qui fait foi. C'est tout
+        # l'interet du mode jeton : le jeton dit **qui**, le serveur dit ce
+        # qu'il peut lire — l'appelant ne choisit plus ses propres droits.
+        try:
+            directory = MaintenanceRepository(DERIVED / "maintenance.sqlite3")
+        except Exception as exc:  # noqa: BLE001
+            return None, f"Annuaire indisponible : {exc}", True
         try:
             principal = resolve_principal(
-                token.strip(),
-                issuer=TokenIssuer(secret),
-                directory=StaticGroupDirectory(),
+                token.strip(), issuer=TokenIssuer(secret), directory=directory
             )
         except IdentityError as exc:
             return None, f"Identite refusee : {exc}", True
-        return principal, "Identite verifiee par jeton.", True
+        if not principal.groups:
+            return (
+                principal,
+                f"Jeton valide pour « {principal.user_id} », mais aucun groupe "
+                "accorde : authentifie, et ne lit rien.",
+                True,
+            )
+        return (
+            principal,
+            f"Identite verifiee : {principal.user_id} — "
+            f"{', '.join(sorted(principal.groups))}",
+            True,
+        )
 
     user = st.sidebar.text_input("Utilisateur", value="tech-san")
     groups = st.sidebar.multiselect(
