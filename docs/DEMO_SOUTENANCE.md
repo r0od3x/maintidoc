@@ -232,9 +232,11 @@ l'avoir fait est une decision, pas un retard.
 
 | Sujet | Formulation juste |
 |---|---|
-| Docker | le `Dockerfile` et le `compose` sont ecrits, **jamais construits** : la virtualisation est desactivee au BIOS |
-| Qdrant serveur | meme cause ; l'index local est limite a **un processus** (defaut 15) |
+| Docker | ✅ **construit et lance** : 5 services demarres et interroges |
+| Qdrant serveur | ✅ en mode serveur dans la composition — le defaut 15 est leve |
 | Branche visuelle | au niveau du hasard, cause identifiee (CLIP), desactivee sur mesure |
 | Reordonnanceur | **nuisible** ici : succes@5 0,933 → 0,833 et p95 x87. Desactive sur mesure |
 | Premiere question a froid | 67,5 s de chargement : hors budget. Prechauffer avant |
-| MLflow | declare dans le `compose`, **jamais exerce** |
+| MLflow | ✅ **exerce** : 50 metriques et le rapport JSON en piece jointe |
+| API | ✅ **FastAPI verifie en HTTP reel** — mais `POST /questions` rend **202**, pas la reponse : la chaine met 33 a 110 s |
+| Fichier d'echange | defaut 16 **non leve** : le controleur Intel RST empeche de placer le pagefile sur D: |

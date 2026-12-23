@@ -142,6 +142,13 @@ par defaut et la raison est affichee.
 | `Dockerfile` | ecrit, **jamais construit** |
 | `docker-compose.yml` | ecrit, **jamais lance** ; seule la syntaxe YAML est validee |
 
+> **Correction prospective (phase 11).** Ce tableau dit « jamais construit » /
+> « jamais lance ». Ce n'est plus vrai : la virtualisation a ete activee dans
+> le BIOS et la composition tourne — cinq services demarres et interroges,
+> image applicative de 3,67 Go. Voir
+> [11_api_mlops.md](11_api_mlops.md).
+
+
 **Cause unique** : la virtualisation materielle est desactivee dans le BIOS
 (F10 → System Configuration → Virtualization Technology → Enabled). Docker
 Desktop ne demarre pas.

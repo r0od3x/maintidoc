@@ -68,6 +68,10 @@ La corbeille (0,72 Go) a été laissée intacte.
 | pytesseract | 0.3.13, installé et joignant bien le moteur |
 | Docker Desktop | **absent** — installation à faire (droits administrateur) |
 
+> **Correction prospective (phase 11).** Docker Desktop est installe (29.10.2)
+> et la composition tourne. Les donnees sont placees sur `D:\docker`.
+
+
 > Tesseract n'était pas absent : il avait été installé dans le dossier d'un
 > autre projet (`gestionfacture`) et n'était donc ni sur le PATH, ni dans
 > `Program Files`. Un `winget install --force` a lancé son **désinstalleur** ;

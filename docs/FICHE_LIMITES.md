@@ -87,7 +87,7 @@ Debit mesure : 82,8 jetons/s en prompt, 15,0 en generation. Un prompt de 1500
 jetons coute donc 18 s, et `num_predict = 900` jusqu'a 60 s. Le depassement est
 arithmetique, pas accidentel : il ne se corrige pas par reglage.
 
-### 2.3 La limite de validation est bloquee a 19,8 Go (defaut 16)
+### 2.3 La limite de validation est bloquee a 20,9 Go (defaut 16)
 
 `OSError 1455` est `ERROR_COMMITMENT_LIMIT` : ce n'est pas « le disque est
 plein », c'est « le systeme refuse de reserver cette memoire ».
@@ -107,9 +107,39 @@ utilise toujours celui de C. Le pic de 899 Mo montre que le fichier n'a jamais
 ete sature : c'est la **limite** qui est trop basse, pas le fichier qui
 deborde. Windows refuse la reservation avant de pouvoir pager.
 
-**Correctif : un redemarrage.** Le registre est deja juste. Un redemarrage
-active les 16 Go sur D (792 Go libres) et porte la limite de validation a
-~32 Go. Aucun droit administrateur n'est requis pour redemarrer.
+**Ce diagnostic disait « il suffit de redemarrer ». C'etait faux, et la
+machine l'a demontre.** Le poste a redemarre trois fois, le fichier d'echange
+de D a ete porte a 32 Go et celui de C supprime. La limite de validation est
+restee a **20,9 Go**, et Windows affiche a chaque demarrage :
+
+> « Windows a cree un fichier d'echange temporaire sur votre ordinateur a la
+> suite d'un probleme survenu dans la configuration de votre fichier
+> d'echange lorsque vous avez demarre votre ordinateur. »
+
+**La vraie cause.** Le disque D est derriere un controleur **Intel RST**
+(`BusType: RAID`, WDC WD10SPSX). Le pilote RST s'initialise **apres** le
+gestionnaire de memoire : au moment ou Windows cree le fichier d'echange, le
+volume D n'existe pas encore. Il se rabat donc sur un fichier temporaire de
+~5 Go sur C.
+
+| Source | Valeur |
+|---|---|
+| `PagingFiles` (configure) | `d:\pagefile.sys 32768 32768` |
+| `ExistingPageFiles` (reellement actif) | `\??\C:\pagefile.sys` |
+| Limite de validation | **20,9 Go** — 15,8 Go de RAM + 5,1 Go |
+
+**Trois issues, aucune retenue.**
+
+1. Laisser ainsi. Le systeme fonctionne, la boite de dialogue est cosmetique.
+2. Mettre le fichier d'echange sur C. Impossible : 4,9 Go libres sur 237.
+3. Basculer le controleur de RAID vers AHCI dans le BIOS. Correctif reel,
+   mais le disque systeme est derriere le **meme** controleur : mal fait, la
+   machine ne demarre plus (`INACCESSIBLE_BOOT_DEVICE`).
+
+L'option 3 n'a pas ete prise a quelques jours de la soutenance. Et elle
+n'aurait pas apporte grand-chose : la limite de validation plafonne les
+**reservations**, elle ne cree ni memoire vive ni VRAM. Pager sur un disque
+mecanique echangerait un echec franc contre un ralentissement.
 
 C'est la cause des **3 erreurs sur 30** du bras avec reordonnanceur, et elle
 contribue au defaut 11.
@@ -261,19 +291,26 @@ est correct des deux cotes** (MCP et recherche), avec etancheite 1,000 mesuree.
 
 | Element | Etat |
 |---|---|
-| `Dockerfile` | ecrit, **jamais construit** |
-| `docker-compose.yml` | ecrit, **jamais lance**, syntaxe YAML validee seulement |
-| Qdrant en mode serveur | non teste |
+| `Dockerfile` | ✅ **construit** — image de 3,67 Go |
+| `docker-compose.yml` | ✅ **lance** — 5 services demarres et interroges |
+| Qdrant en mode serveur | ✅ dans la composition — **defaut 15 leve** |
 | MinIO | remplace par **SeaweedFS** (meme API S3) apres le changement de licence de MinIO |
-| MLflow | declare dans la composition, non exerce |
+| MLflow | ✅ **exerce** — 50 metriques, pieces jointes dans SeaweedFS |
+| API FastAPI | ✅ **verifiee en HTTP reel** — `python -m maintidoc.api` |
 
-**Cause unique** : la virtualisation materielle est desactivee dans le BIOS
-(F10 → System Configuration → Virtualization Technology → Enabled). Docker
-Desktop ne demarre pas.
+**Le blocage est leve.** La virtualisation a ete activee dans le BIOS
+(F10 → System Configuration → Virtualization Technology → Enabled), et la
+composition tourne. Ce tableau annoncait « jamais construit » : c'est
+desormais faux, et le corriger importe autant que l'avoir ecrit.
 
-Ces fichiers sont livres comme **intention d'architecture verifiable**, pas
-comme deploiement eprouve. Les declarer « faits » reproduirait la faute de la
-phase 2, ou un `exit code 0` venait du shell et non du programme.
+Le premier lancement reel a trouve un defaut qu'aucune relecture n'aurait
+donne : l'image officielle de MLflow n'embarque **aucun pilote de base de
+donnees** et meurt sur `ModuleNotFoundError: No module named 'psycopg2'` des
+qu'on lui passe un backend PostgreSQL. D'ou `docker/mlflow.Dockerfile`.
+
+**Ce qui reste vrai** : le deploiement est eprouve sur **un seul poste**.
+Aucune integration continue ne construit l'image, et la procedure de retour
+arriere n'a jamais ete jouee. « Lance ici » n'est pas « deploye ».
 
 ---
 
@@ -290,8 +327,8 @@ phase 2, ou un `exit code 0` venait du shell et non du programme.
 | 12 | les erreurs MCP renvoient `isError: false` | ✅ corrige | 5 |
 | 13 | rappel sensible a la formulation | 🟡 **mecanisme identifie et ecart divise par deux** : « signifie » n'existe que dans les 10 notes techniques | [09](preuves/09_chaine_complete.md) §8 |
 | 14 | `maintenance` est un groupe parapluie | ouvert, par conception du corpus | 5 |
-| 15 | index local limite a un seul processus | ouvert — virtualisation BIOS requise | 3.4 |
-| 16 | fichier d'echange insuffisant sous le reordonnanceur | ouvert — **redemarrage requis**, registre deja juste | 2.3 |
+| 15 | index local limite a un seul processus | ✅ **leve** — virtualisation activee, Qdrant en mode serveur dans la composition | 6 |
+| 16 | fichier d'echange insuffisant | ouvert — **bloque par le controleur Intel RST**, voir 2.3 | 2.3 |
 | 17 | le tri de preference ne triait rien (`getattr` avec repli) | ✅ corrige | [09](preuves/09_chaine_complete.md) §2 |
 | 18 | reference complete recopiee dans `document_id` | ✅ corrige en code | [09](preuves/09_chaine_complete.md) §3 |
 | 19 | question de clarification jetee a l'affichage | ✅ corrige | [09](preuves/09_chaine_complete.md) §4 |
@@ -321,6 +358,26 @@ ailleurs — la chaine complete rend `answered` en 33 a 39 s.
 | 6 | Blocage d'un acces et d'une injection | ✅ les deux, sur la chaine reelle, piege depuis le corpus | [09](preuves/09_chaine_complete.md) §7 |
 | 7 | Performances, fine-tuning, limites | ✅ 150 scenarios ; fine-tuning : resultat negatif argumente | [06](preuves/06_evaluation.md) |
 
+### Les six livrables du §13
+
+| # | Livrable | Etat | Ou |
+|---|---|---|---|
+| 1 | Cadrage et architecture | ✅ objectifs, perimetre, diagrammes, flux, risques | [CADRAGE.md](CADRAGE.md) |
+| 2 | Depot documente | ✅ code, README, environnement reproductible, prompts, scripts, **385 tests** | [README](../README.md) |
+| 3 | Prototype | 🟡 question + photo, reponse sourcee, MCP, ticket approuve — la photo herite du defaut 8 | [09](preuves/09_chaine_complete.md) |
+| 4 | Evaluation | 🟡 jeu de test, resultats ✅ ; la **comparaison avant/apres adaptation** est un resultat negatif argumente, pas une comparaison | [10](preuves/10_cahier_des_charges.md) |
+| 5 | Fiche de limites | ✅ ce document | — |
+| 6 | Demonstration | ✅ les sept points, commande par commande | [DEMO_SOUTENANCE.md](DEMO_SOUTENANCE.md) |
+
+**Le livrable 4 merite d'etre defendu, pas esquive.** Le §13 demande une
+comparaison avant/apres adaptation. Le harnais a trois bras existe, mais
+l'entrainement n'a jamais tourne : 80 faits pour 10 modeles ne produisent pas
+les 800 a 1 500 triplets du §5 sans ~15 variantes de gabarit par fait, et le
+modele apprendrait alors le gabarit. C'est une decision argumentee et chiffree,
+mais elle ne remplace pas la comparaison demandee.
+
+### Les sept points de demonstration
+
 Deux points restent partiels, et pour la **meme cause** : la branche visuelle.
 Son echec est mesure et sa cause identifiee — CLIP produit 34 vecteurs
 distincts pour 46 figures pourtant distinctes a l'octet, et il est inadapte au
@@ -334,7 +391,7 @@ Le deroule commande par commande est dans [DEMO_SOUTENANCE.md](DEMO_SOUTENANCE.m
 |---|---|---|
 | Generation certifiante (2.1) | ✅ **levee** : 7B + branche lexicale, `answered` en 33–39 s | — |
 | Chargement a froid dans le budget | modeles sur SSD, ou service resident | 3,2 Go sur C: |
-| Branche dense **et** 7B ensemble | limite de validation > 19,8 Go (redemarrage) | redemarrage |
+| Branche dense **et** 7B ensemble | limite de validation > 20,9 Go | **hors d'atteinte ici** : controleur RST, voir 2.3 |
 | p95 de bout en bout (2.2) | GPU de 12 Go, ou prompt plus court | materiel |
 | Demonstration multiposte (3.4) | virtualisation BIOS + Qdrant serveur | 10 minutes |
 | Branche visuelle (3.2) | des figures reellement distinctes | regeneration du corpus |
