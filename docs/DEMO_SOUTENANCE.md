@@ -146,6 +146,11 @@ Montrer les sources : **que** des `UPS-*` et `OND-*`. Zero fuite SAN.
 > `SAN-R240-NOTE` remonte pour `tech-san`, **pas pour `tech-nrj`**. Meme
 > question, meme systeme, deux identites : c'est la demonstration qui tient
 > dans les deux chemins.
+>
+> Cette question sert aussi au point de preference d'equipement : l'onglet
+> Mesures affiche « Equipement reconnu : `SAN-R240` » et les **6 preuves sur 6**
+> viennent du bon materiel. Avant la correction du defaut 20, le meme ecran
+> affichait « aucun » et melangeait SAN-R120, SAN-2000, SAN-2200 et SAN-3000.
 
 **Acces, forme breve :** `--groups` vide → `check_access -> arret: access_denied`,
 avant toute recherche.

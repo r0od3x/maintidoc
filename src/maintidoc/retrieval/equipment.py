@@ -37,6 +37,31 @@ def document_codes(document_ids: Iterable[str]) -> set[str]:
     return codes
 
 
+def _fragment_matches(fragment: str, tokens: set[str]) -> bool:
+    """Un fragment de code est-il present dans la question ?
+
+    Cas ordinaire : le fragment est un jeton de la question.
+
+    Cas de l'abreviation : dans `SAN-R240`, le `R` abrege « RACK », et la
+    question dit « SAN-RACK 240 ». Le decoupage en suites de lettres et de
+    chiffres rend alors `{san, r, 240}` d'un cote et `{san, rack, 240}` de
+    l'autre : `r` n'y figure jamais comme jeton, et la reconnaissance echouait
+    sur les quatre modeles en `-R` du corpus — SAN-R120, SAN-R240, UPS-R1500,
+    UPS-R3000. Un fragment d'une seule lettre est donc accepte s'il commence
+    un mot de la question.
+
+    Cet assouplissement ne porte que sur la lettre : les chiffres restent
+    exiges a l'identique, et ce sont eux qui distinguent les modeles d'une
+    meme famille. « une baie SAN » ne correspond toujours a rien, faute de
+    numero, et deux codes reconnus rendent None comme avant.
+    """
+    if fragment in tokens:
+        return True
+    if len(fragment) == 1 and fragment.isalpha():
+        return any(len(token) > 1 and token.startswith(fragment) for token in tokens)
+    return False
+
+
 def detect_model(question: str, codes: Iterable[str]) -> str | None:
     """Le code du modele nomme dans la question, s'il est sans ambiguite.
 
@@ -45,6 +70,9 @@ def detect_model(question: str, codes: Iterable[str]) -> str | None:
     SAN-LAB 2000 » correspond, « une baie SAN » ne correspond a rien, ce qui
     est le comportement voulu — mieux vaut ne rien preferer que preferer le
     mauvais equipement.
+
+    Les fragments d'une lettre sont traites comme des abreviations : voir
+    `_fragment_matches`.
 
     Rend None si aucun code ne correspond, ou si plusieurs correspondent : une
     question qui cite deux equipements ne doit pas en privilegier un au hasard.
@@ -56,7 +84,8 @@ def detect_model(question: str, codes: Iterable[str]) -> str | None:
     matches = [
         code
         for code in codes
-        if (fragments := set(_RUNS.findall(code.lower()))) and fragments <= tokens
+        if (fragments := set(_RUNS.findall(code.lower())))
+        and all(_fragment_matches(fragment, tokens) for fragment in fragments)
     ]
     if len(matches) != 1:
         return None

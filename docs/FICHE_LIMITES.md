@@ -285,6 +285,34 @@ gabarit et non le domaine. **Resultat negatif documente**, pas lacune.
 Le point le plus important de la phase 5 reste acquis : **le controle d'acces
 est correct des deux cotes** (MCP et recherche), avec etancheite 1,000 mesuree.
 
+### Defaut 20 — les modeles abreges n'etaient jamais reconnus
+
+Trouve en faisant la demonstration, pas en relisant le code. Interroge sur le
+SAN-RACK 240, l'interface affichait « Equipement reconnu : aucun » et rendait
+six notes appartenant a cinq modeles differents — le melange exact que le
+defaut 17 etait cense supprimer.
+
+La cause est un decoupage. `detect_model` exige que **tous** les fragments du
+code figurent dans la question ; `SAN-R240` se decoupe en `{san, r, 240}`,
+tandis que « SAN-RACK 240 » donne `{san, rack, 240}`. Le fragment `r`, qui
+abrege « RACK », n'apparait jamais comme jeton. Les quatre modeles en `-R` du
+corpus — SAN-R120, SAN-R240, UPS-R1500, UPS-R3000 — etaient donc exclus de la
+preference, sans erreur ni trace : le tri fonctionnait, il n'avait simplement
+jamais de code a trier.
+
+Un fragment d'une seule lettre est desormais reconnu s'il commence un mot de
+la question. L'assouplissement ne porte que sur la lettre : les chiffres
+restent exiges, et ce sont eux qui distinguent les modeles d'une meme famille.
+« une baie SAN » et « un SAN-RACK » ne preferent toujours rien.
+
+Mesure sur « Que signifie le voyant orange fixe sur le SAN-RACK 240 ? »,
+branche lexicale, `tech-san` :
+
+| | Preuves du bon equipement |
+|---|---|
+| Avant | **1/6** (SAN-R120, SAN-2000, SAN-2200, SAN-3000 melanges) |
+| Apres | **6/6** |
+
 ### Ce que le parapluie coute en demonstration (defaut 14, mesure)
 
 L'etancheite 1,000 est mesuree sur des appelants **sans** le groupe parapluie :
@@ -363,8 +391,9 @@ arriere n'a jamais ete jouee. « Lance ici » n'est pas « deploye ».
 | 17 | le tri de preference ne triait rien (`getattr` avec repli) | ✅ corrige | [09](preuves/09_chaine_complete.md) §2 |
 | 18 | reference complete recopiee dans `document_id` | ✅ corrige en code | [09](preuves/09_chaine_complete.md) §3 |
 | 19 | question de clarification jetee a l'affichage | ✅ corrige | [09](preuves/09_chaine_complete.md) §4 |
+| 20 | la reconnaissance d'equipement ignorait les modeles abreges (`SAN-R240` ↔ « SAN-RACK 240 ») | ✅ corrige — **1/6 → 6/6** preuves du bon equipement | 5.1 |
 
-Les defauts 17 a 19 ont ete trouves **en executant la chaine complete**, non en
+Les defauts 17 a 20 ont ete trouves **en executant la chaine complete**, non en
 la relisant. Aucun n'aurait ete visible autrement : le 17 ne produisait aucune
 erreur, le 18 ressemblait a une hallucination du modele, le 19 a un silence.
 

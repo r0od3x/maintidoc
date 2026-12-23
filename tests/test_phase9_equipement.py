@@ -95,6 +95,47 @@ def test_two_models_in_one_question_prefer_neither():
     assert detect_model(question, MODELS) is None
 
 
+# --- abreviation dans le code du modele -----------------------------------
+#
+# Trouve a la demonstration : interroge sur le SAN-RACK 240, l'interface
+# affichait « Equipement reconnu : aucun » et melangeait les notes de cinq
+# modeles — exactement le defaut 17 que ce module corrige, mais seulement
+# pour les modeles en toutes lettres.
+
+
+def test_an_abbreviated_model_is_recognised():
+    """`SAN-R240` abrege « SAN-RACK 240 ».
+
+    Le decoupage rend `{san, r, 240}` d'un cote et `{san, rack, 240}` de
+    l'autre : `r` n'est jamais un jeton de la question. Les quatre modeles en
+    `-R` du corpus n'etaient donc jamais reconnus.
+    """
+    question = "Que signifie le voyant orange fixe sur le SAN-RACK 240 ?"
+    assert detect_model(question, MODELS) == "SAN-R240"
+
+
+def test_the_number_still_decides_between_two_rack_models():
+    """L'assouplissement ne porte que sur la lettre : le numero distingue."""
+    question = "Que signifie le voyant orange fixe sur le SAN-RACK 120 ?"
+    assert detect_model(question, MODELS) == "SAN-R120"
+
+
+def test_an_abbreviation_without_a_number_prefers_nothing():
+    """« une baie SAN-RACK » ne designe toujours aucun modele precis."""
+    assert detect_model("Un SAN-RACK peut-il chauffer ?", MODELS) is None
+
+
+def test_a_single_letter_matches_a_word_not_another_letter():
+    """Un fragment d'une lettre ne doit pas s'apparier a une lettre isolee de
+    la question : sans cela, « r » trouverait preneur dans n'importe quelle
+    enumeration et la reconnaissance deviendrait du bruit."""
+    assert detect_model("Voyant du SAN 240, repere r sur le schema", MODELS) == (
+        "SAN-R240"
+    )
+    # Le numero reste indispensable : sans lui, rien.
+    assert detect_model("Repere r sur le schema du SAN", MODELS) is None
+
+
 # --- effet sur la recherche -----------------------------------------------
 
 
