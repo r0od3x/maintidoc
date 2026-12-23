@@ -44,7 +44,11 @@ services:
     volumes: ["seaweed_data:/data"]
 
   mlflow:
-    image: ghcr.io/mlflow/mlflow:v2.17.2
+    # Image derivee : l'officielle n'embarque ni pilote PostgreSQL ni boto3.
+    # Voir docker/mlflow.Dockerfile — constate au premier lancement reel.
+    build:
+      context: .
+      dockerfile: docker/mlflow.Dockerfile
     command: >
       mlflow server --host 0.0.0.0 --port 5000
       --backend-store-uri postgresql://maintidoc:${POSTGRES_PASSWORD:?}@postgres:5432/maintidoc

@@ -11,7 +11,7 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 ## Vue d'ensemble
 
 > Deroule de demonstration, commande par commande :
-> **[docs/DEMO_SOUTENANCE.md](docs/DEMO_SOUTENANCE.md)**
+> **[docs/CADRAGE.md](docs/CADRAGE.md)** · **[docs/DEMO_SOUTENANCE.md](docs/DEMO_SOUTENANCE.md)**
 
 | # | Phase officielle | Etat | Preuve |
 |---|---|---|---|

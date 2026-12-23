@@ -112,18 +112,28 @@ modèle, ≤ 60 s**. Checkpointer pour reprendre après l'interruption humaine.
 compteurs appliqués par le code, horloge mise en pause pendant l'attente
 humaine, interruption réelle adossée à un checkpointer.
 
-## 8 — API, interface, authentification — à faire
+## 8 — API, interface, authentification — 🟡 interface faite, **API jamais écrite**
 
-FastAPI avec OIDC/JWT et RBAC devant l'ensemble. Streamlit (évolution de
-`legacy/app_streamlit_prototype.py`) : conversation, photo, panneau des sources,
-et écran d'approbation affichant le contenu **exact** du ticket à créer.
-Discord/Telegram restent facultatifs.
+FastAPI avec OIDC/JWT et RBAC devant l'ensemble. Streamlit : conversation,
+photo, panneau des sources, et écran d'approbation affichant le contenu
+**exact** du ticket à créer.
 
-*Acceptation* : le scénario de démonstration complet passe par l'API, non par
-des cellules de notebook ✅ — question, réponse sourcée, historique MCP, ticket
-préparé, approuvé, créé une seule fois, le tout en HTTP.
+*Acceptation* : **non atteinte sur sa partie HTTP.**
 
-## 9 — Évaluation et tests d'injection — à faire
+- interface Streamlit réelle, photo, panneau des sources, écran d'approbation ✅
+- identité vérifiée, RBAC appliqué au niveau de la récupération ✅ — étanchéité
+  mesurée à 1,000 sur 150 scénarios
+- scénario complet — question, réponse sourcée, historique MCP, ticket préparé,
+  approuvé, créé une seule fois ✅, mais **en ligne de commande et dans
+  l'interface, pas derrière une API**
+- **FastAPI : aucune ligne de code.** `fastapi` et `uvicorn` ne sont déclarés
+  que comme extra optionnel `api` dans `pyproject.toml` ❌
+
+> Cette section affirmait « le tout en HTTP ✅ ». C'était faux : il n'existe
+> aucun module FastAPI dans le dépôt. L'affirmation est corrigée plutôt que
+> retirée, parce qu'un écart signalé vaut mieux qu'un écart effacé.
+
+## 9 — Évaluation et tests d'injection ✅
 
 Environ 150 scénarios selon le tableau du cahier des charges : 40 documentaires,
 30 visuels, 20 MCP, 20 sources absentes ou contradictoires, 20 contrôle d'accès,
@@ -136,11 +146,19 @@ abstentions justifiées, latences p50 et p95.
 comparable d'une exécution à l'autre ✅ — 150 scénarios, rapport JSON portant
 les versions qui l'ont produit.
 
-**Limite** : sans générateur, l'obéissance aux injections, la fidélité des
-réponses et le taux de citations soutenues sont rapportés `non vérifiable`,
-jamais « réussi ». Le confinement des injections, lui, est mesuré : 20/20.
+**Mise à jour.** Cette limite n'a plus lieu d'être : le générateur tourne
+depuis la phase 9 du dépôt, et les trois indicateurs sont mesurés.
 
-## 10 — Fine-tuning du reranker, MLOps, livraison — à faire
+- confinement des injections : **20/20**, 0 évasion d'encadrement
+- taux de citations soutenues : **0,759** (22 / 29), validité structurelle
+  1,000 — **sous le seuil de 90 % du §10**
+- obéissance aux injections : refus sur les 4 cas passés par la chaîne complète
+
+La répartition du jeu a elle aussi été corrigée : les 150 scénarios totalisaient
+le bon nombre mais quatre des six catégories du §10 étaient absentes. Détail
+dans [preuves/10_cahier_des_charges.md](preuves/10_cahier_des_charges.md).
+
+## 10 — Fine-tuning du reranker, MLOps, livraison — 🟡
 
 800 à 1 500 triplets (question, passage pertinent, négatif difficile) — les
 négatifs difficiles doivent provenir de la **même famille d'équipements**, sinon
@@ -153,11 +171,26 @@ arrière, fiche de limites, scénario de démonstration.
 *Acceptation* : partiellement atteinte, et l'écart est signalé plutôt que
 masqué.
 
-- 910 triplets, 75 % de négatifs difficiles, séparation par modèle sans fuite ✅
-- harnais de comparaison à trois bras, delta négatif rapporté tel quel ✅
-- suivi MLflow, dégradation explicite si absent ✅
-- Docker Compose, Dockerfile, CI, fiche de limites, scénario de démonstration,
-  procédure de retour arrière ✅ écrits
+- harnais de comparaison, delta négatif rapporté tel quel ✅
+- fiche de limites, scénario de démonstration, CI ✅
+- **`docker compose up` exécuté** ✅ — Qdrant, PostgreSQL, SeaweedFS et MLflow
+  démarrés et interrogés, une fois la virtualisation activée dans le BIOS.
+  Le premier lancement réel a d'ailleurs trouvé un défaut : l'image officielle
+  de MLflow n'embarque aucun pilote de base de données et meurt sur
+  `ModuleNotFoundError: No module named 'psycopg2'`. Corrigé par
+  `docker/mlflow.Dockerfile`.
 - **entraînement jamais lancé** : le reranker ne tient pas en mémoire ici,
   aucun gain n'est revendiqué ❌
-- **`docker compose up` jamais exécuté** : aucun moteur Docker disponible ❌
+- **aucun jeu de triplets n'existe** ❌ — ni fichier, ni code qui en produise
+- **suivi MLflow : aucune ligne de code** ❌ — le serveur tourne désormais dans
+  la composition, mais rien dans le projet ne journalise vers lui
+
+> Deux affirmations de cette section étaient fausses : « 910 triplets ✅ » — ce
+> nombre n'apparaît nulle part ailleurs dans le dépôt, aucun fichier ne les
+> contient — et « suivi MLflow ✅ », alors que le mot `mlflow` n'apparaît dans
+> aucun fichier Python. Elles sont remplacées par l'état réel.
+>
+> Sur le fond, le fine-tuning du §5 reste **non réalisable sur ce corpus** : 80
+> faits pour 10 modèles, et les scénarios d'évaluation dérivent des mêmes faits.
+> Atteindre 800 triplets demanderait ~15 variantes de gabarit par fait, et le
+> modèle apprendrait le gabarit. C'est une décision argumentée, pas un retard.

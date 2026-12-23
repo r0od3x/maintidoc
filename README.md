@@ -69,6 +69,10 @@ qu'il faudrait pour lever chacun. Le déroulé de démonstration commande par
 commande est dans
 [`docs/DEMO_SOUTENANCE.md`](docs/DEMO_SOUTENANCE.md).
 
+Les objectifs, le périmètre, l'architecture réelle, les flux de données et les
+risques sont dans [`docs/CADRAGE.md`](docs/CADRAGE.md) — qui dit aussi en quoi
+le système livré **diffère** des diagrammes de cadrage initiaux, et pourquoi.
+
 ## Démarrage
 
 ```bash
