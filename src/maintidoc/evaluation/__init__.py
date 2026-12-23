@@ -9,10 +9,10 @@ from maintidoc.evaluation.metrics import (
     precision_at_k,
     recall_at_k,
 )
-from maintidoc.evaluation.scenarios import Scenario, build_scenarios, summary
+from maintidoc.evaluation.scenarios import Scenario, build_retrieval_scenarios, summary
 
 __all__ = [
     "Report", "ScenarioResult", "run_retrieval",
     "mrr_at_k", "ndcg_at_k", "p95", "percentile", "precision_at_k", "recall_at_k",
-    "Scenario", "build_scenarios", "summary",
+    "Scenario", "build_retrieval_scenarios", "summary",
 ]

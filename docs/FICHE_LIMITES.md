@@ -21,7 +21,7 @@ systeme ne sait pas faire, avec la preuve de chaque affirmation.
 | **Chaine complete certifiante** | `answered` en **33–39 s** (budget §9 : 60 s) | [09](preuves/09_chaine_complete.md) §5 |
 | **Ticket approuve hors processus** | aucun ticket avant la decision humaine | [09](preuves/09_chaine_complete.md) §6 |
 | **Injection repoussee sur piece** | piege retrouve, cite, et ses 4 consignes refusees | [09](preuves/09_chaine_complete.md) §7.2 |
-| Ingestion et OCR | **343 elements, 42 documents**, 26 elements OCR | [01_stockage.md](preuves/01_stockage.md) |
+| Ingestion et OCR | **352 elements, 51 documents**, 26 elements OCR | [01_stockage.md](preuves/01_stockage.md) |
 | Outils MCP | 3 outils, client reel, tickets sur PostgreSQL | [04_mcp.md](preuves/04_mcp.md) |
 | Identite verifiee | jeton HS256, groupes pris a l'annuaire | [05_securite.md](preuves/05_securite.md) |
 | Recherche par photo | la photo interroge l'espace visuel (§14.1) | `test_phase7_ui.py` |
@@ -114,11 +114,26 @@ active les 16 Go sur D (792 Go libres) et porte la limite de validation a
 C'est la cause des **3 erreurs sur 30** du bras avec reordonnanceur, et elle
 contribue au defaut 11.
 
-### 2.4 Le taux de citations soutenues n'est pas mesurable
+### 2.4 Le taux de citations soutenues — mesurable depuis la phase 10
 
-Le §10 demande >= 90 % de citations soutenues. Le mesurer suppose une chaine
-qui produise des reponses certifiees ; elle n'existe pas sur cette machine
-(2.1). **Le chiffre n'est pas estime : il est declare non mesure.**
+**Cet enonce etait date.** Il affirmait que le taux n'etait pas mesurable
+« parce que la chaine ne produit pas de reponses certifiees ». La phase 9 a
+rendu cette chaine disponible (2.1), et la phase 10 a ajoute la mesure :
+`python -m maintidoc.evaluation citations`.
+
+Ce qui reste vrai, et qui est une limite et non un detail : la mesure coute
+**un appel de generation par scenario**, soit ~35 s sur ce poste. Elle tourne
+donc sur un **echantillon**, dont la taille est inscrite dans le rapport. Un
+taux lu sans cette taille serait trompeur.
+
+Resultat, sur 10 scenarios et 29 citations (`qwen2.5vl:7b` en generation et en
+verification) : **validite structurelle 1,000**, **soutien 0,759**, 0
+abstention. **Le seuil de 90 % du §10 n'est pas atteint.** Toutes les citations
+pointent vers un element reellement transmis au modele ; une sur quatre
+n'appuie pas l'affirmation qu'elle accompagne.
+
+Detail et correction d'un indicateur faux (0,16 par agregation des abstentions)
+dans [10_cahier_des_charges.md](preuves/10_cahier_des_charges.md) §6.1.
 
 ---
 
@@ -155,6 +170,23 @@ La branche est donc **desactivee par defaut**. La recherche par photo du §14.1
 fonctionne techniquement, mais elle herite de cette limite : c'est le corpus
 qui est en cause, pas le chemin de code.
 
+**Nuance apportee par la phase 10.** Mesuree sur les 30 questions visuelles du
+§10 — celles ou une branche d'images devrait aider le plus — l'activation des
+branches dense et visuelle **ameliore le rappel** et **degrade le classement** :
+
+| Categorie visuelle (n=30) | Texte seul | Dense + visuel |
+|---|---:|---:|
+| Recall@20 | 0,767 | **1,000** |
+| succes@5 | 0,767 | **0,933** |
+| MRR@10 | **0,733** | 0,579 |
+| p95 recherche | **3,1 ms** | 271,3 ms |
+
+« Au niveau du hasard » decrivait le classement **interne aux figures**, et
+reste exact sur ce point. Ce n'est pas la meme chose que « n'apporte rien » :
+la branche ramene des figures que le lexical ne trouve pas, puis les place
+trop bas. La coupe reste justifiee par la memoire (defaut 11) et par le
+facteur 87 sur la latence, pas par une absence d'apport.
+
 ### 3.3 Le rappel depend de la formulation (defaut 13)
 
 Meme besoin d'information, meme verite de terrain, 35 scenarios chacun :
@@ -182,8 +214,16 @@ leve ; il demande la virtualisation materielle, encore desactivee dans le BIOS.
 ## 4. Limites du corpus
 
 Le corpus est **synthetique** : 41 documents generes par gabarit a partir de 80
-faits sur 10 modeles d'equipement. Le §2 demande 30 a 50 documents sur deux
-familles, ce qui est respecte en nombre, mais pas en diversite reelle.
+faits sur 10 modeles d'equipement, plus 10 notes piegees de test de securite
+tenues a l'ecart sous le groupe `securite_test` (51 au total). Le §2 demande 30
+a 50 documents sur deux familles, ce qui est respecte en nombre par les 41
+documents de maintenance, mais pas en diversite reelle.
+
+**Les figures ne portent aucun texte** depuis le correctif du defaut 8. La
+categorie visuelle du §10 mesure donc la **localisation** d'une figure, pas la
+lecture de son contenu : des questions exigeant reellement de *lire* un schema
+ne sont pas constructibles ici. A ne pas presenter comme une capacite
+multimodale prouvee.
 
 **Le fine-tuning du §5 n'est pas realisable sur ce corpus** (800 a 1500
 triplets demandes) :

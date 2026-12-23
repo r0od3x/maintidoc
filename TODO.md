@@ -25,6 +25,7 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 | 7 | Deploiement et produit final | 🟡 **interface reelle, Docker non verifie** | [07_produit.md](docs/preuves/07_produit.md) |
 | 8 | Murs materiels | 🟡 **plantages supprimes ; redemarrage requis** | [08_murs_materiels.md](docs/preuves/08_murs_materiels.md) |
 | 9 | Chaine complete de bout en bout | ✅ **`answered` en 33–39 s ; ticket approuve par un 2e processus** | [09_chaine_complete.md](docs/preuves/09_chaine_complete.md) |
+| 10 | Jeu de test du §10, dans sa repartition | 🟡 **150 scenarios conformes ; 2 objectifs sur 4 tenus** | [10_cahier_des_charges.md](docs/preuves/10_cahier_des_charges.md) |
 
 ---
 
@@ -48,7 +49,7 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 | `CorpusStore` injectable | ✅ | 192 tests inchanges |
 | `docker/compose.infra.yaml` | ✅ ecrit | volumes sur D: |
 | Dependances non declarees corrigees | ✅ | survit a `uv sync` |
-| **Ingestion vers PostgreSQL** | ✅ | **41 documents, 317 elements** |
+| **Ingestion vers PostgreSQL** | ✅ | **51 documents, 352 elements** |
 | **Idempotence sur vrai serveur** | ✅ | **41/41 ignores** |
 | **Persistance apres redemarrage** | ✅ | 41 / 317 intacts |
 | **Filtre ACL servi par index GIN** | ✅ | `Bitmap Index Scan on elements_acl_idx` |

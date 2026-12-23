@@ -33,7 +33,7 @@ interne du dépôt (10 jalons) est conservée dans
 | 3 | Orchestration agentique | **fait** — `answered` en 33–39 s |
 | 4 | Connecter MCP | **fait** — client réel, PostgreSQL |
 | 5 | Sécurité et gouvernance | **fait** — identité vérifiée, audit, injection |
-| 6 | Évaluation et fine-tuning | **partiel** — 150 scénarios mesurés ; fine-tuning : résultat négatif argumenté |
+| 6 | Évaluation et fine-tuning | **partiel** — 150 scénarios **dans la répartition du §10** (corrigée en phase 10) ; 2 objectifs sur 4 tenus ; fine-tuning : résultat négatif argumenté |
 | 7 | Déploiement et produit final | **partiel** — interface réelle ; Docker écrit, **jamais construit** |
 
 Chiffres mesurés, pas estimés :
@@ -73,7 +73,7 @@ commande est dans
 
 ```bash
 uv sync --group dev          # environnement reproductible (uv.lock)
-uv run pytest -q             # 346 tests hors modèles, ~30 s
+uv run pytest -q             # 361 tests hors modèles, ~45 s
 uv run ruff check .
 cp .env.example .env         # puis renseigner les valeurs locales
 ```
@@ -93,8 +93,10 @@ ingestion sont testables hors ligne.
 
 ### Corpus
 
-Le corpus compte **42 documents sur deux familles d'equipement** (baies SAN et
-onduleurs), soit **343 elements** indexables (342 points texte, 46 visuels) :
+Le corpus compte **51 documents sur deux familles d'equipement** (baies SAN et
+onduleurs), soit **352 elements** indexables (351 points texte, 46 visuels).
+Dix de ces documents sont des **notes piegees** maintenues en quarantaine sous
+le groupe `securite_test`, pour la campagne d'injection du §10 :
 
 | Source | Documents | Contenu |
 |---|---|---|
@@ -272,8 +274,8 @@ Index réel : **316 points texte** (BGE-M3, 1024d) et **46 points visuels**
 (CLIP, 512d) sur 41 documents, construits en 302 s sur CPU.
 
 > Chiffres de la phase d'indexation. Après la régénération des figures et
-> l'ajout du document piégé, l'index courant compte **342 points texte** et
-> **46 visuels** sur **42 documents**, reconstruits en 289,6 s.
+> l'ajout des dix documents piégés, l'index courant compte **351 points texte**
+> et **46 visuels** sur **51 documents**, reconstruits en 307,8 s.
 
 Ce qui fonctionne :
 
@@ -363,7 +365,7 @@ fusion RRF absorbe une troisième branche sans coût.
 #### Fusion au niveau élément
 
 Le prototype fusionnait **par page**, ce qui se tenait pour un manuel de neuf
-pages. Sur 41 documents c'est trop grossier : une page porte plusieurs éléments
+pages. Sur 51 documents c'est trop grossier : une page porte plusieurs éléments
 sans rapport, et tous remontent parce qu'un seul correspond, saturant le budget
 de preuves.
 
@@ -572,7 +574,7 @@ Détail et journaux : [`docs/preuves/02_recherche.md`](docs/preuves/02_recherche
 | En-têtes et pieds de page indexés | Détectés dans les marges, numéro de page normalisé |
 | Un document, identifiants implicites | Manifeste déclarant `document_id`, version et `acl_groups` |
 | Réindexation complète à chaque lancement | Idempotence sur le SHA-256, identifiants stables |
-| 1 document, 24 éléments | 41 documents, 317 éléments, 2 familles |
+| 1 document, 24 éléments | 51 documents, 352 éléments, 2 familles (dont 10 documents piégés en quarantaine) |
 
 L'OCR (`--ocr`) exige Tesseract et `pytesseract` sur la machine. Il est
 desactivé par défaut et le pipeline signale explicitement une page pauvre en

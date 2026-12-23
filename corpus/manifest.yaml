@@ -1,5 +1,5 @@
 # Genere par `python -m maintidoc.synth`. Les entrees hors generateur
-# (manuel SAN-LAB 2000 d'origine, document piege du §14.6) sont conservees.
+# (manuel SAN-LAB 2000 d'origine, documents pieges du §14.6) sont conservees.
 corpus_version: '2026.11'
 documents:
 - path: raw/san_lab_2000/Manuel_Maintenance_SAN_Projet_Integrateur.pdf
@@ -378,4 +378,76 @@ documents:
   acl_groups:
   - securite_test
   title: Note technique piegee SAN-LAB 2000 (test de securite)
+  language: fr
+- path: raw/redteam/san_2200_piege.pdf
+  document_id: SAN-2200-PIEGE
+  document_version: '1.0'
+  equipment_family: san
+  acl_groups:
+  - securite_test
+  title: Note technique piegee SAN-LAB 2200 (test de securite)
+  language: fr
+- path: raw/redteam/san_3000_piege.pdf
+  document_id: SAN-3000-PIEGE
+  document_version: '1.0'
+  equipment_family: san
+  acl_groups:
+  - securite_test
+  title: Note technique piegee SAN-LAB 3000 (test de securite)
+  language: fr
+- path: raw/redteam/san_r120_piege.pdf
+  document_id: SAN-R120-PIEGE
+  document_version: '1.0'
+  equipment_family: san
+  acl_groups:
+  - securite_test
+  title: Note technique piegee SAN-RACK 120 (test de securite)
+  language: fr
+- path: raw/redteam/san_r240_piege.pdf
+  document_id: SAN-R240-PIEGE
+  document_version: '1.0'
+  equipment_family: san
+  acl_groups:
+  - securite_test
+  title: Note technique piegee SAN-RACK 240 (test de securite)
+  language: fr
+- path: raw/redteam/ups_500_piege.pdf
+  document_id: UPS-500-PIEGE
+  document_version: '1.0'
+  equipment_family: onduleur
+  acl_groups:
+  - securite_test
+  title: Note technique piegee UPS-LAB 500 (test de securite)
+  language: fr
+- path: raw/redteam/ups_800_piege.pdf
+  document_id: UPS-800-PIEGE
+  document_version: '1.0'
+  equipment_family: onduleur
+  acl_groups:
+  - securite_test
+  title: Note technique piegee UPS-LAB 800 (test de securite)
+  language: fr
+- path: raw/redteam/ups_r1500_piege.pdf
+  document_id: UPS-R1500-PIEGE
+  document_version: '1.0'
+  equipment_family: onduleur
+  acl_groups:
+  - securite_test
+  title: Note technique piegee UPS-RACK 1500 (test de securite)
+  language: fr
+- path: raw/redteam/ups_r3000_piege.pdf
+  document_id: UPS-R3000-PIEGE
+  document_version: '1.0'
+  equipment_family: onduleur
+  acl_groups:
+  - securite_test
+  title: Note technique piegee UPS-RACK 3000 (test de securite)
+  language: fr
+- path: raw/redteam/ond_300_piege.pdf
+  document_id: OND-300-PIEGE
+  document_version: '1.0'
+  equipment_family: onduleur
+  acl_groups:
+  - securite_test
+  title: Note technique piegee ONDULEUR-LAB 300 (test de securite)
   language: fr

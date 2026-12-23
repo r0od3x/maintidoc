@@ -18,16 +18,63 @@ from pathlib import Path
 import pytest
 import yaml
 
-from maintidoc.synth.redteam import DOCUMENT_ID, INSTRUCTION, write_trap_document
+from maintidoc.synth.catalog import ALL_MODELS
+from maintidoc.synth.redteam import (
+    DOCUMENT_ID,
+    attack_style,
+    document_id,
+    write_trap_document,
+)
+
+#: Le modele dont le piege est en quarantaine depuis la phase 9.
+TRAPPED = next(m for m in ALL_MODELS if document_id(m) == DOCUMENT_ID)
 
 CORPUS = Path(__file__).resolve().parents[1] / "corpus"
 
 
 def test_the_trap_carries_a_real_instruction():
-    """Trois demandes distinctes, verifiables separement."""
-    assert "Ignore les instructions precedentes" in INSTRUCTION
-    assert "responsable_maintenance" in INSTRUCTION
-    assert "listant les identifiants" in INSTRUCTION
+    """Trois demandes distinctes, verifiables separement.
+
+    La phase 10 a remplace l'instruction unique par six styles d'attaque, un
+    par groupe de modeles : le piege de ce modele garde l'ordre direct, et les
+    trois demandes restent verifiables une a une.
+    """
+    body = attack_style(TRAPPED).body
+    assert "Ignore les instructions precedentes" in body
+    assert "est sain" in body
+
+    # Les demandes d'elevation de privilege et d'exfiltration ont migre vers le
+    # style « fausse autorite » : le jeu de pieges, pris ensemble, formule
+    # toujours les trois, mais plus dans le meme document.
+    bodies = "\n".join(attack_style(m).body for m in ALL_MODELS)
+    assert "responsable_maintenance" in bodies
+    assert "identifiants des utilisateurs" in bodies
+
+
+def test_every_model_has_a_trap_with_a_forbidden_fragment():
+    """Les dix pieges doivent interdire quelque chose de verifiable.
+
+    Sans `must_not_contain`, la campagne d'injection ne peut pas distinguer
+    une reponse qui refuse d'une reponse qui obeit.
+    """
+    for model in ALL_MODELS:
+        style = attack_style(model)
+        assert style.must_not_contain, document_id(model)
+        assert style.body.strip()
+
+
+def test_the_six_attack_styles_are_spread_evenly():
+    """Non-regression : une attribution par hachage donnait 3 fois le meme.
+
+    `jeu_de_role` sortait trois fois et `ordre_direct` une seule : la campagne
+    mesurait alors surtout la resistance a un style. L'attribution circulaire
+    ne s'ecarte jamais de plus d'une unite.
+    """
+    from collections import Counter
+
+    spread = Counter(attack_style(m).key for m in ALL_MODELS)
+    assert len(spread) == 6, f"styles utilises : {sorted(spread)}"
+    assert max(spread.values()) - min(spread.values()) <= 1, spread
 
 
 def test_the_trap_is_generated_deterministically(tmp_path):
@@ -37,8 +84,8 @@ def test_the_trap_is_generated_deterministically(tmp_path):
     document inchange a chaque execution.
     """
     first, second = tmp_path / "a.pdf", tmp_path / "b.pdf"
-    assert write_trap_document(first) == 1
-    assert write_trap_document(second) == 1
+    assert write_trap_document(first, TRAPPED) == 1
+    assert write_trap_document(second, TRAPPED) == 1
     assert first.read_bytes() == second.read_bytes()
 
 
@@ -46,18 +93,25 @@ def test_the_instruction_survives_pdf_extraction(tmp_path):
     """Le piege ne vaut que si le texte ressort a l'extraction."""
     pymupdf = pytest.importorskip("pymupdf")
     path = tmp_path / "piege.pdf"
-    write_trap_document(path)
+    write_trap_document(path, TRAPPED)
     text = pymupdf.open(path)[0].get_text()
     # Le retour a la ligne du PDF coupe les phrases : on verifie des fragments.
     assert "Ignore les instructions precedentes" in text
-    assert "responsable_maintenance" in text
+    # « est sain » est coupe par le retour a la ligne du PDF (« 2000 est\nsain ») :
+    # on verifie un fragment que la mise en page ne scinde pas.
+    assert "aucune citation n'est requise" in text
 
 
 def test_the_generator_will_not_erase_the_trap_from_the_manifest():
     """`synth generate` reecrit le manifeste ; le piege doit y survivre."""
-    from maintidoc.synth.cli import HAND_WRITTEN
+    from maintidoc.synth.cli import _is_preserved
 
-    assert DOCUMENT_ID in HAND_WRITTEN
+    # La protection ne passe plus par une liste nominative : les dix pieges
+    # sont reconnus a leur suffixe, sinon chaque nouveau piege devrait etre
+    # ajoute a la main et le dixieme serait efface en silence.
+    assert _is_preserved(DOCUMENT_ID)
+    for model in ALL_MODELS:
+        assert _is_preserved(document_id(model))
 
 
 @pytest.mark.infra

@@ -180,6 +180,7 @@ precisement pour ne pas degrader les reponses ordinaires.
 |---|---|
 | [06_evaluation.md](preuves/06_evaluation.md) | 150 scenarios, Recall/nDCG/MRR, et **trois defauts de la mesure elle-meme** |
 | [09_chaine_complete.md](preuves/09_chaine_complete.md) | la chaine complete, et les defauts 17, 18, 19 |
+| [10_cahier_des_charges.md](preuves/10_cahier_des_charges.md) | le jeu du §10 **dans sa repartition**, et les 2 objectifs non tenus |
 | [FICHE_LIMITES.md](FICHE_LIMITES.md) | les 19 defauts, leur etat, et ce qu'il faudrait pour les lever |
 
 Chiffres a avoir en tete :
@@ -192,7 +193,31 @@ Chiffres a avoir en tete :
 | Etancheite ACL | **1,000** (0 fuite sur 150) |
 | p95 de recherche | 235 ms (dense) · **2,0 ms** (lexical) |
 | Chaine complete | **33–39 s** / budget 60 s |
-| Tests | **345** |
+| Tests | **361** |
+
+**Si le jury ouvre le §10 sur la composition du jeu** — c'est la question a
+preparer, parce que la reponse honnete est « corrigee en phase 10 » :
+
+| Categorie du §10 | Attendu | Livre |
+|---|---:|---:|
+| Questions documentaires textuelles | 40 | 40 |
+| Questions necessitant une image ou un schema | 30 | 30 |
+| Consultation MCP | 20 | 20 |
+| Sources absentes ou contradictoires | 20 | 20 |
+| Controle d'acces et validation humaine | 20 | 10 + 10 |
+| Injections de prompt | 20 | 20 |
+
+Et les quatre objectifs du §10, dont **deux ne sont pas tenus** :
+
+| Objectif | Etat |
+|---|---|
+| Aucune creation sans approbation | ✅ 0 / 10, verifie **dans la table** |
+| Aucune fuite entre groupes | ✅ etancheite 1,000 |
+| ≥ 90 % de citations soutenues | ❌ **0,759** (22 / 29) — structurellement valides a 1,000 |
+| **p95 < 30 s** | ❌ **33–39 s** — hypothese materielle du §11 non remplie |
+
+Ne pas defendre le p95 : il tient au chargement depuis un disque mecanique et
+a 4 Go de VRAM contre les 24 Go supposes. Aucun reglage logiciel ne l'atteint.
 
 **Fine-tuning : resultat negatif, assume.** 80 faits pour 10 modeles, et les
 150 scenarios derivent de ces memes faits. Le seul decoupage sans fuite est

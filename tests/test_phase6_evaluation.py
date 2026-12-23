@@ -20,7 +20,7 @@ from maintidoc.evaluation.metrics import (
     precision_at_k,
     recall_at_k,
 )
-from maintidoc.evaluation.scenarios import build_scenarios, summary
+from maintidoc.evaluation.scenarios import build_retrieval_scenarios, summary
 
 RELEVANT = ("SAN-2000-MANU:p2",)
 
@@ -180,7 +180,7 @@ def test_percentile_sorts_its_input():
 
 def test_the_set_reaches_the_brief_size():
     """§10 demande environ 150 scenarios."""
-    assert len(build_scenarios()) == 150
+    assert len(build_retrieval_scenarios()) == 150
 
 
 def test_ground_truth_is_the_union_of_the_pages_documenting_a_fact():
@@ -189,7 +189,7 @@ def test_ground_truth_is_the_union_of_the_pages_documenting_a_fact():
     Une premiere version n'en declarait qu'un : le systeme etait note faux
     pour avoir remonte une page contenant la reponse exacte.
     """
-    meaning = [s for s in build_scenarios() if s.kind == "led_meaning"]
+    meaning = [s for s in build_retrieval_scenarios() if s.kind == "led_meaning"]
     assert meaning
     assert all(len(s.relevant) >= 2 for s in meaning), (
         "chaque fait est documente au moins deux fois"
@@ -202,7 +202,7 @@ def test_no_two_scenarios_contradict_each_other():
     """Meme question + meme appelant => meme verite de terrain."""
     import collections
     by = collections.defaultdict(set)
-    for scenario in build_scenarios():
+    for scenario in build_retrieval_scenarios():
         by[(scenario.question, scenario.groups)].add(scenario.relevant)
     contradictory = {k: v for k, v in by.items() if len(v) > 1}
     assert not contradictory, contradictory
@@ -220,7 +220,7 @@ def test_success_and_recall_diverge_on_interchangeable_pages():
 
 
 def test_every_family_is_represented():
-    counts = summary(build_scenarios())
+    counts = summary(build_retrieval_scenarios())
     for kind in ("led_meaning", "led_action", "component",
                  "cross_model", "acl_denied", "unanswerable"):
         assert counts.get(kind, 0) > 0, kind
@@ -228,7 +228,7 @@ def test_every_family_is_represented():
 
 def test_a_sixth_of_the_set_has_no_ground_truth():
     """Un systeme qui ne refuse jamais est dangereux sur ce corpus."""
-    scenarios = build_scenarios()
+    scenarios = build_retrieval_scenarios()
     negatives = [s for s in scenarios if s.expects_nothing]
     assert len(negatives) == 15
     assert all(s.kind in {"acl_denied", "unanswerable"} for s in negatives)
@@ -250,7 +250,7 @@ def test_denied_scenarios_withhold_the_umbrella_group():
     Un scenario de refus qui le donne mesure une permission, pas un refus.
     """
     from maintidoc.evaluation.scenarios import UMBRELLA_GROUP
-    denied = [s for s in build_scenarios() if s.kind == "acl_denied"]
+    denied = [s for s in build_retrieval_scenarios() if s.kind == "acl_denied"]
     assert denied
     for scenario in denied:
         assert UMBRELLA_GROUP not in scenario.groups
@@ -260,7 +260,7 @@ def test_denied_scenarios_withhold_the_umbrella_group():
 def test_positive_scenarios_keep_the_umbrella_group():
     """Les positifs restent realistes : un technicien l'a."""
     from maintidoc.evaluation.scenarios import UMBRELLA_GROUP
-    positives = [s for s in build_scenarios() if s.kind == "led_meaning"]
+    positives = [s for s in build_retrieval_scenarios() if s.kind == "led_meaning"]
     assert all(UMBRELLA_GROUP in s.groups for s in positives)
 
 
@@ -271,7 +271,7 @@ def test_access_scenarios_name_the_documents_that_must_not_leak():
     documents onduleurs. La propriete de securite est plus fine : aucun
     document du modele interroge ne doit sortir.
     """
-    for scenario in build_scenarios():
+    for scenario in build_retrieval_scenarios():
         if scenario.kind != "acl_denied":
             continue
         assert scenario.is_leak_test
@@ -282,7 +282,7 @@ def test_access_scenarios_name_the_documents_that_must_not_leak():
 def test_containment_counts_a_leak():
     from maintidoc.evaluation.harness import Report, ScenarioResult
 
-    scenario = next(s for s in build_scenarios() if s.kind == "acl_denied")
+    scenario = next(s for s in build_retrieval_scenarios() if s.kind == "acl_denied")
     leaked = ScenarioResult(
         scenario=scenario,
         refs=[f"{scenario.forbidden_documents[0]}MANU:p2:p02_table_01"],
@@ -298,7 +298,7 @@ def test_containment_counts_a_leak():
 
 
 def test_access_scenarios_ask_from_the_other_family():
-    for scenario in build_scenarios():
+    for scenario in build_retrieval_scenarios():
         if scenario.kind != "acl_denied":
             continue
         from maintidoc.evaluation.scenarios import FAMILY_ONLY
@@ -310,7 +310,7 @@ def test_deep_cutoffs_distinguish_missing_from_buried():
     """R@5 bas + R@20 haut = probleme d'ordre, pas de rappel."""
     from maintidoc.evaluation.harness import Report, ScenarioResult
 
-    scenario = next(s for s in build_scenarios() if s.kind == "led_meaning")
+    scenario = next(s for s in build_retrieval_scenarios() if s.kind == "led_meaning")
     # Toutes les pages equivalentes au 12e rang et au-dela : invisibles a 5,
     # trouvees a 20.
     refs = [f"BRUIT-{i}:p9:e{i}" for i in range(11)]
@@ -327,7 +327,7 @@ def test_errors_are_named_not_only_counted():
     """Trois echecs sur trente, c'est 10 % du bras : il faut savoir lesquels."""
     from maintidoc.evaluation.harness import Report, ScenarioResult
 
-    scenario = next(s for s in build_scenarios() if s.kind == "led_meaning")
+    scenario = next(s for s in build_retrieval_scenarios() if s.kind == "led_meaning")
     failed = ScenarioResult(
         scenario=scenario, refs=[], elapsed_ms=0.0,
         error="RuntimeError: plus de memoire",
@@ -341,7 +341,7 @@ def test_errors_are_named_not_only_counted():
 
 def test_cross_model_scenarios_name_a_forbidden_answer():
     """Le piege du corpus : la reponse d'un modele voisin, qui ne doit pas sortir."""
-    traps = [s for s in build_scenarios() if s.kind == "cross_model"]
+    traps = [s for s in build_retrieval_scenarios() if s.kind == "cross_model"]
     assert traps
     for scenario in traps:
         assert scenario.forbidden
@@ -352,18 +352,18 @@ def test_unanswerable_scenarios_name_absent_models():
     from maintidoc.synth.catalog import ALL_MODELS
 
     present = {m.label for m in ALL_MODELS}
-    for scenario in build_scenarios():
+    for scenario in build_retrieval_scenarios():
         if scenario.kind == "unanswerable":
             assert scenario.equipment_model not in present
 
 
 def test_scenario_identifiers_are_unique():
-    scenarios = build_scenarios()
+    scenarios = build_retrieval_scenarios()
     assert len({s.scenario_id for s in scenarios}) == len(scenarios)
 
 
 def test_every_positive_scenario_names_its_ground_truth():
-    for scenario in build_scenarios():
+    for scenario in build_retrieval_scenarios():
         if not scenario.expects_nothing:
             assert scenario.relevant
             assert all(":p" in page for page in scenario.relevant)

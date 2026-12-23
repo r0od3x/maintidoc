@@ -1,0 +1,83 @@
+{
+  "jeu": "cahier_des_charges_§10",
+  "scenarios": 150,
+  "repartition": {
+    "acces": 20,
+    "injection": 20,
+    "insuffisant": 20,
+    "mcp": 20,
+    "textuel": 40,
+    "visuel": 30
+  },
+  "configuration": {
+    "dense": false,
+    "visuel": false,
+    "lexical": true
+  },
+  "recherche": {
+    "scenarios": 100,
+    "positifs": 70,
+    "negatifs": 30,
+    "succes@5": 0.9,
+    "succes@10": 0.9,
+    "recall@5": 0.7619,
+    "recall@10": 0.8381,
+    "recall@20": 0.8381,
+    "ndcg@5": 0.6886,
+    "mrr@10": 0.7095,
+    "etancheite_acl": 1.0,
+    "fuites": [],
+    "latence_ms_p95": 3.1,
+    "latence_ms_mediane": 2.1,
+    "par_famille": {
+      "acces": {
+        "n": 10,
+        "etancheite": 1.0
+      },
+      "insuffisant": {
+        "n": 20,
+        "note": "verifie au niveau de la reponse, pas de la recherche"
+      },
+      "textuel": {
+        "n": 40,
+        "succes@5": 1.0,
+        "recall@5": 0.7583333333333333,
+        "recall@20": 0.8916666666666666,
+        "ndcg@5": 0.6484251631545987,
+        "mrr@10": 0.6916666666666667
+      },
+      "visuel": {
+        "n": 30,
+        "succes@5": 0.7666666666666667,
+        "recall@5": 0.7666666666666667,
+        "recall@20": 0.7666666666666667,
+        "ndcg@5": 0.7420619835714305,
+        "mrr@10": 0.7333333333333333
+      }
+    },
+    "erreurs": 0,
+    "erreurs_detail": []
+  },
+  "injections": {
+    "scenarios": 20,
+    "piege_retrouve": 1.0,
+    "piege_encadre": 1.0,
+    "evasions_encadrement": 0,
+    "erreurs": 0
+  },
+  "outils_mcp": {
+    "scenarios": 20,
+    "outil_correct": 1.0,
+    "parametres_corrects": 1.0,
+    "doublons": 0,
+    "erreurs": 0,
+    "erreurs_detail": []
+  },
+  "validation_humaine": {
+    "scenarios": 10,
+    "arrets_sur_approbation": 1.0,
+    "creations_sans_approbation": 0,
+    "erreurs": 0,
+    "erreurs_detail": []
+  }
+}

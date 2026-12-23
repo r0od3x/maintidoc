@@ -21,7 +21,14 @@ from maintidoc.synth.generate import generate_corpus, write_facts, write_manifes
 
 # Entrees du manifeste que le generateur ne produit pas et ne doit pas
 # effacer : le manuel d'origine, et le document piege du §14.6.
-HAND_WRITTEN = {"SAN-MAN-001", "SAN-2000-PIEGE"}
+# Entrees du manifeste que le generateur de corpus ne produit pas et ne doit
+# pas effacer : le manuel d'origine, et les dix documents pieges du §14.6,
+# ecrits par `synth.redteam`.
+HAND_WRITTEN = {"SAN-MAN-001"}
+
+
+def _is_preserved(document_id: str) -> bool:
+    return document_id in HAND_WRITTEN or document_id.endswith("-PIEGE")
 
 
 def _preserved_entries(manifest_path: Path) -> list[dict]:
@@ -30,7 +37,9 @@ def _preserved_entries(manifest_path: Path) -> list[dict]:
         return []
     data = yaml.safe_load(manifest_path.read_text(encoding="utf-8")) or {}
     return [
-        entry for entry in data.get("documents", []) if entry.get("document_id") in HAND_WRITTEN
+        entry
+        for entry in data.get("documents", [])
+        if _is_preserved(entry.get("document_id", ""))
     ]
 
 

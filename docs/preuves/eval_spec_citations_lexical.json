@@ -1,0 +1,12 @@
+{
+  "scenarios": 20,
+  "verificateur": "lexical",
+  "citations_totales": 81,
+  "validite_structurelle": 1.0,
+  "soutien_des_citations": 0.1605,
+  "seuil_90_atteint": false,
+  "erreurs": 0,
+  "erreurs_detail": [],
+  "modele": "qwen2.5vl:7b",
+  "echantillon": "20 des 70 scenarios repondables"
+}
