@@ -144,6 +144,42 @@ mecanique echangerait un echec franc contre un ralentissement.
 C'est la cause des **3 erreurs sur 30** du bras avec reordonnanceur, et elle
 contribue au defaut 11.
 
+**Suite : l'option 2 a fini par s'imposer, et la raison est instructive.**
+
+Le fichier temporaire sur C n'est pas borne. Une construction d'image Docker a
+suffi a le faire croitre de ~5 Go a **15 Go**, dont seulement 2,8 Go utilises,
+et C est tombe a **145 Mo libres**. A ce niveau Windows echoue a ecrire, et le
+chargement du 7B a echoue sur un `cudaMalloc failed: out of memory` double
+d'un echec d'allocation du tampon processeur : la memoire manquait et le
+fichier d'echange ne pouvait plus s'etendre, faute de place.
+
+Arreter les conteneurs n'a rien rendu : Windows ne reduit pas un fichier
+temporaire sans redemarrage. Les caches connus de C etaient deja vides. La
+seule marge trouvee a ete 5 Go de fichiers d'installation Docker et WSL
+abandonnes dans `AppData\Local\Temp`.
+
+Ce qui a ete fait : un fichier d'echange **de taille fixe** sur C.
+
+| | Avant | Apres |
+|---|---|---|
+| `PagingFiles` | `d:\pagefile.sys 32768 32768` | `c:\pagefile.sys 6144 6144` |
+| Taille reelle | temporaire, non borne, monte a 15 Go | fixe, 6 Go |
+| Limite de validation | 20,9 puis 30,5 Go, variable | ~21,7 Go, stable |
+
+Le raisonnement : la limite de validation n'etait pas le seul probleme. Un
+fichier non borne sur un disque presque plein est **pire** qu'un fichier plus
+petit mais previsible, parce qu'il consomme l'espace dont le systeme a besoin
+pour tout le reste. Borner a 6 Go rend environ 9 Go, supprime l'avertissement
+au demarrage — c'est l'entree D, qui ne se materialise jamais, qui le
+declenchait — et donne une limite stable.
+
+Cela ne cree ni memoire vive ni VRAM : le constat du paragraphe precedent
+tient. La branche dense et le 7B ensemble restent hors d'atteinte. Ce qui
+change est que la machine cesse de se degrader toute seule pendant qu'on
+travaille dessus.
+
+L'option 3 (bascule AHCI) reste ecartee pour la meme raison qu'avant.
+
 ### 2.4 Le taux de citations soutenues — mesurable depuis la phase 10
 
 **Cet enonce etait date.** Il affirmait que le taux n'etait pas mesurable
@@ -387,7 +423,7 @@ arriere n'a jamais ete jouee. « Lance ici » n'est pas « deploye ».
 | 13 | rappel sensible a la formulation | 🟡 **mecanisme identifie et ecart divise par deux** : « signifie » n'existe que dans les 10 notes techniques | [09](preuves/09_chaine_complete.md) §8 |
 | 14 | `maintenance` est un groupe parapluie | ouvert, par conception du corpus — **mesure** : 0 fuite en ligne de commande, **5 en mode jeton** | 5 |
 | 15 | index local limite a un seul processus | ✅ **leve** — virtualisation activee, Qdrant en mode serveur dans la composition | 6 |
-| 16 | fichier d'echange insuffisant | ouvert — **bloque par le controleur Intel RST**, voir 2.3 | 2.3 |
+| 16 | fichier d'echange insuffisant | 🟡 **borne, pas resolu** — RST contourne par un fichier fixe de 6 Go sur C ; limite stable ~21,7 Go, dense + 7B toujours hors d'atteinte | 2.3 |
 | 17 | le tri de preference ne triait rien (`getattr` avec repli) | ✅ corrige | [09](preuves/09_chaine_complete.md) §2 |
 | 18 | reference complete recopiee dans `document_id` | ✅ corrige en code | [09](preuves/09_chaine_complete.md) §3 |
 | 19 | question de clarification jetee a l'affichage | ✅ corrige | [09](preuves/09_chaine_complete.md) §4 |
