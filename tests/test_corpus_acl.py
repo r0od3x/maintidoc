@@ -73,13 +73,37 @@ def test_the_restricted_equipment_still_exists(documents):
     )
 
 
-def test_the_umbrella_reach_is_recorded(documents):
-    """La fiche de limites annonce que le parapluie ouvre une large part du
-    corpus. Le chiffre doit rester verifiable, pas devenir une formule."""
-    total = len(documents)
-    wide = sum(1 for doc in documents if UMBRELLA in doc.get("acl_groups", []))
-    assert wide > 0, (
-        "Plus aucun document n'accorde le parapluie : le defaut 14 serait "
-        "corrige, et la fiche de limites doit cesser de le declarer ouvert."
+def test_no_document_grants_the_umbrella_any_more(documents):
+    """Le defaut 14 est corrige : la propriete est inversee, pas supprimee.
+
+    Ce test demandait l'inverse, et il avait raison de le demander : tant que
+    le parapluie existait, la fiche de limites devait le declarer ouvert. Son
+    message d'echec disait precisement quoi faire le jour ou il disparaitrait.
+    C'est ce jour-la.
+
+    Mesure a l'appui : « Que signifie le voyant orange fixe sur le SAN-LAB
+    2000 ? », identite `tech-nrj` lue dans l'annuaire — **5 documents SAN
+    visibles avant, 0 apres**.
+    """
+    coupables = sorted(
+        doc["document_id"]
+        for doc in documents
+        if UMBRELLA in doc.get("acl_groups", [])
     )
-    assert wide < total, "Tous les documents l'accordent : plus aucun cloisonnement."
+    assert coupables == [], (
+        f"{coupables} accordent encore `{UMBRELLA}`, que tout technicien "
+        "porte : le cloisonnement en mode jeton ne vaudrait plus rien."
+    )
+
+
+def test_every_document_is_still_readable_by_somebody(documents):
+    """Retirer un groupe ne doit pas rendre un document inaccessible a tous.
+
+    Sans cette garde, la correction du defaut 14 pourrait « etancher » le
+    corpus en le rendant illisible, ce qui passerait pour un succes dans
+    toutes les mesures de fuite.
+    """
+    orphelins = [
+        doc["document_id"] for doc in documents if not doc.get("acl_groups")
+    ]
+    assert orphelins == [], f"{orphelins} n'accordent aucun groupe"

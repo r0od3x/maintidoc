@@ -38,6 +38,34 @@ def equipment_id_for(label: str) -> str:
     return label.replace(" ", "-").upper()
 
 
+#: Equipements dont la fiche de maintenance n'est ouverte qu'au responsable.
+#: Enonce ici, explicitement, plutot que deduit de l'ordre des groupes.
+MANAGER_ONLY = frozenset({"SAN-R240", "UPS-R1500"})
+
+
+def _mcp_group(model) -> str:
+    """Le groupe exige pour consulter la fiche de maintenance d'un equipement.
+
+    Lisait `model.acl_groups[-1]`, ce qui marchait par coincidence : le dernier
+    element etait le groupe de famille pour huit modeles sur dix. Retirer le
+    parapluie du corpus (defaut 14) a change cet ordre, et **tous** les
+    equipements se sont mis a exiger `responsable_maintenance` — vingt-deux
+    tests rouges d'un coup, pour une politique d'acces que personne n'avait
+    decidee.
+
+    La selection est donc nommee, pas positionnelle : le groupe de famille,
+    sauf pour les equipements que la demonstration reserve au responsable.
+    """
+    if model.code in MANAGER_ONLY:
+        return "responsable_maintenance"
+    famille = [g for g in model.acl_groups if g.startswith("maintenance_")]
+    if not famille:
+        raise ValueError(
+            f"{model.code} n'accorde aucun groupe de famille : {model.acl_groups}"
+        )
+    return famille[0]
+
+
 def seed(repository: MaintenanceRepository, *, seed_value: int = 20261120) -> int:
     """Populate equipment, users, interventions and a couple of open tickets."""
     rng = random.Random(seed_value)
@@ -49,13 +77,12 @@ def seed(repository: MaintenanceRepository, *, seed_value: int = 20261120) -> in
     count = 0
     for model in ALL_MODELS:
         equipment_id = equipment_id_for(model.label)
-        # One access group per equipment, taken from the corpus policy.
         repository.add_equipment(
             Equipment(
                 equipment_id=equipment_id,
                 label=model.label,
                 family=model.family,
-                acl_group=model.acl_groups[-1],
+                acl_group=_mcp_group(model),
             )
         )
         count += 1

@@ -100,9 +100,14 @@ def test_provenance_is_complete(elements):
     assert elements
     for element in elements:
         assert element.document_id == DOCUMENT_ID
-        assert element.document_version == "1.1"
+        # 1.2, et liste d'acces resserree, depuis que SAN-MAN-001 a perdu le
+        # groupe parapluie (defaut 14) : une liste d'acces qui change est un
+        # changement de document, donc de version. Le manuel est le seul
+        # document que le generateur ne reecrit pas, donc le seul dont la
+        # correction se fait dans le manifeste et survit a une regeneration.
+        assert element.document_version == "1.2"
         assert len(element.document_sha256) == 64
-        assert element.acl_groups == ("maintenance", "maintenance_san")
+        assert element.acl_groups == ("maintenance_san", "responsable_maintenance")
         assert element.equipment_family == "san"
         assert element.page >= 1
 

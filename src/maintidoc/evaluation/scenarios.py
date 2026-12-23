@@ -42,16 +42,21 @@ FACTS_PATH = Path("eval/datasets/corpus_facts.json")
 #: ``maintenance_ups``, qui n'apparait sur aucun document, et le scenario
 #: d'acces ne testait donc rien.
 FAMILY_GROUPS = {
-    "san": ("maintenance", "maintenance_san"),
-    "onduleur": ("maintenance", "maintenance_energie"),
+    "san": ("maintenance_san",),
+    "onduleur": ("maintenance_energie",),
 }
 
-#: Le groupe large que **tous** les documents accordent en lecture. Le porter
-#: suffit a tout lire : l'isolation par famille ne vaut que pour un appelant
-#: qui ne l'a pas. Un scenario de refus qui l'accorde ne mesure rien.
+#: Le groupe large que les documents accordaient **tous** en lecture, et que
+#: plus aucun n'accorde (defaut 14). Le porter suffisait a tout lire : le
+#: cloisonnement par famille ne valait que pour un appelant qui ne l'avait pas,
+#: c'est-a-dire jamais en mode jeton, puisque l'annuaire l'accorde a tout
+#: technicien. La constante reste nommee parce que l'annuaire le distribue
+#: toujours : il ne donne simplement plus acces a rien.
 UMBRELLA_GROUP = "maintenance"
 
-#: Groupes propres a une famille, sans le parapluie.
+#: Groupes propres a une famille. Identique a `FAMILY_GROUPS` depuis que le
+#: parapluie a quitte le corpus — conserve parce que les scenarios de fuite
+#: s'y referent, et que le nom dit ce qu'ils exigent.
 FAMILY_ONLY = {
     family: tuple(g for g in groups if g != UMBRELLA_GROUP)
     for family, groups in FAMILY_GROUPS.items()

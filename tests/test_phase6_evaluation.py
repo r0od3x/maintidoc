@@ -241,7 +241,11 @@ def test_family_groups_exist_in_the_corpus():
     elements : le scenario d'acces ne testait rien du tout.
     """
     from maintidoc.evaluation.scenarios import FAMILY_GROUPS
-    assert FAMILY_GROUPS["onduleur"] == ("maintenance", "maintenance_energie")
+    # Le parapluie a quitte le corpus (defaut 14) : les groupes de scenario
+    # suivent, sinon ils accorderaient un droit que plus aucun document ne
+    # reconnait — l'erreur exacte de `maintenance_ups`, dans l'autre sens.
+    assert FAMILY_GROUPS["onduleur"] == ("maintenance_energie",)
+    assert FAMILY_GROUPS["san"] == ("maintenance_san",)
 
 
 def test_denied_scenarios_withhold_the_umbrella_group():
@@ -257,11 +261,21 @@ def test_denied_scenarios_withhold_the_umbrella_group():
         assert scenario.groups
 
 
-def test_positive_scenarios_keep_the_umbrella_group():
-    """Les positifs restent realistes : un technicien l'a."""
+def test_positive_scenarios_no_longer_need_the_umbrella_group():
+    """Les positifs tiennent desormais sans le parapluie.
+
+    Ils l'exigeaient : un technicien le portait, donc le scenario le donnait.
+    Depuis que plus aucun document ne l'accorde (defaut 14), l'exiger
+    reviendrait a tester un droit sans objet — et, surtout, les positifs
+    doivent continuer a reussir **par leur groupe de famille**, ce qui est la
+    vraie propriete.
+    """
     from maintidoc.evaluation.scenarios import UMBRELLA_GROUP
     positives = [s for s in build_retrieval_scenarios() if s.kind == "led_meaning"]
-    assert all(UMBRELLA_GROUP in s.groups for s in positives)
+    assert positives
+    for scenario in positives:
+        assert UMBRELLA_GROUP not in scenario.groups
+        assert any(g.startswith("maintenance_") for g in scenario.groups), scenario
 
 
 def test_access_scenarios_name_the_documents_that_must_not_leak():

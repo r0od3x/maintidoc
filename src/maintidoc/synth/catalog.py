@@ -80,7 +80,7 @@ SAN_MODELS: tuple[EquipmentModel, ...] = (
             ),
             SHARED_RED,
         ),
-        acl_groups=("maintenance", "maintenance_san"),
+        acl_groups=("maintenance_san", "responsable_maintenance"),
     ),
     EquipmentModel(
         family="san",
@@ -104,7 +104,7 @@ SAN_MODELS: tuple[EquipmentModel, ...] = (
             ),
             SHARED_RED,
         ),
-        acl_groups=("maintenance", "maintenance_san"),
+        acl_groups=("maintenance_san", "responsable_maintenance"),
     ),
     EquipmentModel(
         family="san",
@@ -128,7 +128,7 @@ SAN_MODELS: tuple[EquipmentModel, ...] = (
             ),
             SHARED_RED,
         ),
-        acl_groups=("maintenance", "maintenance_san"),
+        acl_groups=("maintenance_san", "responsable_maintenance"),
     ),
     EquipmentModel(
         family="san",
@@ -146,7 +146,7 @@ SAN_MODELS: tuple[EquipmentModel, ...] = (
             ),
             SHARED_RED,
         ),
-        acl_groups=("maintenance", "maintenance_san"),
+        acl_groups=("maintenance_san", "responsable_maintenance"),
     ),
     EquipmentModel(
         family="san",
@@ -191,7 +191,7 @@ UPS_MODELS: tuple[EquipmentModel, ...] = (
             ),
             SHARED_RED,
         ),
-        acl_groups=("maintenance", "maintenance_energie"),
+        acl_groups=("maintenance_energie", "responsable_maintenance"),
     ),
     EquipmentModel(
         family="onduleur",
@@ -209,7 +209,7 @@ UPS_MODELS: tuple[EquipmentModel, ...] = (
             ),
             SHARED_RED,
         ),
-        acl_groups=("maintenance", "maintenance_energie"),
+        acl_groups=("maintenance_energie", "responsable_maintenance"),
     ),
     EquipmentModel(
         family="onduleur",
@@ -251,7 +251,7 @@ UPS_MODELS: tuple[EquipmentModel, ...] = (
             ),
             SHARED_RED,
         ),
-        acl_groups=("maintenance", "maintenance_energie"),
+        acl_groups=("maintenance_energie", "responsable_maintenance"),
     ),
     EquipmentModel(
         family="onduleur",
@@ -269,7 +269,7 @@ UPS_MODELS: tuple[EquipmentModel, ...] = (
             ),
             SHARED_RED,
         ),
-        acl_groups=("maintenance", "maintenance_energie"),
+        acl_groups=("maintenance_energie", "responsable_maintenance"),
     ),
 )
 
