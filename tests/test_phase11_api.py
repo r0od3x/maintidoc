@@ -284,6 +284,29 @@ def test_history_is_served_and_refusals_surface():
     assert no.status_code == 403
 
 
+def test_the_real_refusal_is_the_one_the_api_catches():
+    """Le faux ci-dessus levait `PermissionError` ; le vrai service, non.
+
+    `historique` attrape `PermissionError`. Le service reel levait
+    `AccessRefused(ToolError)`, qui n'en heritait pas : le refus traversait
+    FastAPI et ressortait en **500**. Le controle d'acces fonctionnait et
+    s'annoncait comme une panne du serveur.
+
+    Les 426 tests passaient parce que le faux de `test_history_is_served_and_
+    refusals_surface` levait le bon type — un faux qui derive du contrat ne
+    teste que lui-meme. Ce test attache le faux a la realite : il porte sur la
+    hierarchie d'exceptions du service, pas sur une imitation.
+    """
+    from maintidoc.mcp_server.service import AccessRefused, ToolError
+
+    assert issubclass(AccessRefused, PermissionError), (
+        "l'API attrape PermissionError : AccessRefused doit en heriter, "
+        "sinon tout refus d'acces ressort en 500"
+    )
+    # Et l'appartenance d'origine reste, pour le serveur MCP qui s'en sert.
+    assert issubclass(AccessRefused, ToolError)
+
+
 def test_the_openapi_schema_is_generated(client):
     """Un jury peut ouvrir /docs : la surface est decrite, pas devinee."""
     schema = client.get("/openapi.json").json()

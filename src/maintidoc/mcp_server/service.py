@@ -36,8 +36,18 @@ class ToolError(Exception):
     """A tool call that must not proceed."""
 
 
-class AccessRefused(ToolError):
-    pass
+class AccessRefused(ToolError, PermissionError):
+    """Un refus d'acces, et c'est une `PermissionError`.
+
+    L'API attrapait deja `PermissionError` sur la route d'historique — le
+    contrat etait donc ecrit, mais pas tenu : cette classe n'en heritait pas,
+    et le refus traversait FastAPI pour ressortir en **500**. Le controle
+    d'acces fonctionnait et s'annoncait comme une panne du serveur.
+
+    Heriter des deux rend le refus lisible par les appelants qui ne
+    connaissent pas `ToolError` — l'API, et tout code generaliste — sans rien
+    changer pour ceux qui le connaissent.
+    """
 
 
 @dataclass(frozen=True, slots=True)

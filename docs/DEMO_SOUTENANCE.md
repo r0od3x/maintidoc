@@ -35,6 +35,11 @@ export MAINTIDOC_QDRANT_LOCAL=true
 # Docker en marche, index sur le serveur Qdrant, GENERATION INDISPONIBLE.
 docker compose up -d
 export MAINTIDOC_QDRANT_LOCAL=false MAINTIDOC_QDRANT_URL=http://127.0.0.1:6333
+
+# Et la verification qui evite le piege tombe deux fois en une journee :
+# `up -d` REDEMARRE le conteneur, il ne le RECONSTRUIT pas. Une image perimee
+# repond HTTP 200 comme une image a jour.
+bash scripts/verifier_image.sh      # 0 = a jour, 1 = reconstruire
 ```
 
 Si l'on tient a montrer une reponse generee pendant le mode B, utiliser le

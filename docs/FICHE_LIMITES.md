@@ -294,7 +294,25 @@ ou une interface et une campagne d'evaluation, et le second echoue :
 `Storage folder ... is already accessed by another instance`.
 
 **Dirimant pour une demonstration a plusieurs postes.** Le mode serveur le
-leve ; il demande la virtualisation materielle, encore desactivee dans le BIOS.
+leve ; la virtualisation a ete activee le 23 decembre et le defaut est leve.
+
+**Son cout cache, trouve le 23 decembre : la testabilite de l'interface.**
+Trois defauts de `ui/app.py` ont traverse 385 tests verts et n'ont ete trouves
+qu'au clic (`item.text`, `StaticGroupDirectory()`, `suspicion.suspicious`). La
+raison avancee a chaque fois — « Streamlit ne se teste pas sans navigateur » —
+etait fausse : `streamlit.testing.v1.AppTest` execute le script et permet de
+cliquer. Ce qui manquait n'etait pas l'outil, c'etait l'index.
+
+En mode fichier, le second `at.run()` rouvre le magasin de vecteurs et se
+heurte au verrou : `st.cache_resource` ne survit pas au re-lancement
+d'AppTest. En mode serveur, le parcours complet passe.
+[tests/test_ui_parcours.py](../tests/test_ui_parcours.py) le fait : jeton
+colle, branches coupees, clic sur « Chercher », quatre onglets rendus,
+reference **et son extrait** verifies, et l'isolation entre `tech-san` et
+`tech-nrj` controlee sur les references et non sur le texte de la page.
+
+Verification que la garde mord : en reintroduisant `item.text`, deux des trois
+tests echouent. Le defaut qui avait echappe a 385 tests est desormais attrape.
 
 ---
 
@@ -401,6 +419,32 @@ La correction de fond n'est pas dans le code : il faut retirer `maintenance` des
 listes d'acces du corpus, ce qui est un choix de jeu de donnees, pas un
 correctif. Elle n'est pas faite.
 
+### 5.3 Ce que l'inventaire des usages a trouve (23 decembre)
+
+Chaque usage du projet a ete lance, un par un. Cinq defauts, tous sur des
+surfaces qu'aucun test n'appelait, et quatre qui **ressemblaient a un
+fonctionnement correct**.
+
+| # | Ce qu'on voyait | Ce qui se passait |
+|---|---|---|
+| 22 | `{"error": "Equipement inconnu ou acces non autorise"}` | `--database` valait `None` ; `str(None)` nommait un fichier. Le serveur MCP servait une base **vide** et chaque refus etait credible |
+| 24 | `HTTP 500` sur l'historique | le refus **fonctionnait** ; `AccessRefused` n'heritait pas de `PermissionError`, que la route attrapait deja. Le controle d'acces s'annoncait comme une panne |
+| 25 | une campagne de 35 minutes sans rapport | `_write` imprimait **avant** d'ecrire ; la console cp1252 ne savait pas encoder la justification du modele. Dix scenarios mesures, puis jetes |
+| 23 | `TypeError: %d format` | « 90 % de citations » lu par argparse comme la conversion `% d` |
+| 26 | tous les services en `HTTP 200` | `docker compose up -d` redemarre sans reconstruire : l'image servait du code anterieur de quatre minutes au correctif du defaut 20 |
+
+Le 22 est le plus instructif : il **imitait** la propriete de securite qu'il
+contredisait. `chef-maint`, qui porte `responsable_maintenance`, se voyait
+refuser `SAN-RACK-240`, qui exige exactement ce groupe — et le point 3 du §14
+passe par la. Verifie depuis sur le vrai protocole stdio : `chef-maint`
+obtient l'historique et les tickets, `tech-nrj` est refuse sur les deux.
+
+Le 26 n'est pas un defaut de code mais un piege de procedure, tombe deux fois
+en une journee. Il est desormais **detectable** :
+[`scripts/verifier_image.sh`](../scripts/verifier_image.sh) compare l'empreinte
+de `src/maintidoc` dans l'image a celle de l'arbre de travail et dit s'il faut
+reconstruire.
+
 ---
 
 ## 6. Limites de deploiement
@@ -452,6 +496,9 @@ arriere n'a jamais ete jouee. « Lance ici » n'est pas « deploye ».
 | 21 | le 7B ne se charge pas tant que Docker Desktop tourne | ouvert — **contourne par la conduite de demonstration** (deux modes) | 2.1 |
 | 22 | le serveur MCP servait une base vide en se taisant (`--database` valait `None`, `str(None)` nommait un fichier) | ✅ corrige — defaut explicite, et le depot refuse `None` | 5.3 |
 | 23 | `evaluation --help` levait `TypeError` (un `%` non echappe dans une chaine d'aide) | ✅ corrige — garde sur toute la surface en ligne de commande | 5.3 |
+| 24 | tout refus d'acces ressortait en **500** sur l'API (`AccessRefused` n'heritait pas de `PermissionError`, que la route attrapait) | ✅ corrige — 403 verifie en HTTP reel | 5.3 |
+| 25 | une campagne mesuree etait **detruite par son propre affichage** (`_write` imprimait avant d'ecrire ; console cp1252) | ✅ corrige — ecriture d'abord, echo non fatal | 5.3 |
+| 26 | `docker compose up -d` redemarre sans reconstruire : l'image sert du code perime en repondant HTTP 200 | 🟡 **detectable** — `scripts/verifier_image.sh` compare les empreintes | 5.3 |
 
 Les defauts 17 a 20 ont ete trouves **en executant la chaine complete**, non en
 la relisant. Aucun n'aurait ete visible autrement : le 17 ne produisait aucune
@@ -483,7 +530,7 @@ ailleurs — la chaine complete rend `answered` en 33 a 39 s.
 | # | Livrable | Etat | Ou |
 |---|---|---|---|
 | 1 | Cadrage et architecture | ✅ objectifs, perimetre, diagrammes, flux, risques | [CADRAGE.md](CADRAGE.md) |
-| 2 | Depot documente | ✅ code, README, environnement reproductible, prompts, scripts, **412 tests** | [README](../README.md) |
+| 2 | Depot documente | ✅ code, README, environnement reproductible, prompts, scripts, **429 tests** (+ 3 d'interface sous `-m infra`) | [README](../README.md) |
 | 3 | Prototype | 🟡 question + photo, reponse sourcee, MCP, ticket approuve — la photo herite du defaut 8 | [09](preuves/09_chaine_complete.md) |
 | 4 | Evaluation | 🟡 jeu de test, resultats ✅ ; la **comparaison avant/apres adaptation** est un resultat negatif argumente, pas une comparaison | [10](preuves/10_cahier_des_charges.md) |
 | 5 | Fiche de limites | ✅ ce document | — |

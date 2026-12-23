@@ -125,11 +125,41 @@ def _spec_scenarios(args: argparse.Namespace):
 
 
 def _write(payload: dict, out, *, mlflow_run: str = "", tracking_uri: str = "") -> None:
-    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    """Ecrire d'abord, afficher ensuite. L'ordre est le correctif.
+
+    Cette fonction imprimait le rapport **avant** de l'ecrire. Sur une console
+    Windows en cp1252, `print` leve `UnicodeEncodeError` des que la charge
+    contient un accent — ce qui est arrive le jour ou le rapport s'est mis a
+    transporter les justifications du verificateur, redigees en francais par
+    le modele. La campagne de citations a tourne trente-cinq minutes, mesure
+    ses dix scenarios, puis **tout jete** sur la ligne d'affichage.
+
+    Un rapport mesure est l'artefact ; l'echo sur la console est un confort.
+    Le confort ne doit pas pouvoir detruire l'artefact.
+    """
+    document = json.dumps(payload, ensure_ascii=False, indent=2)
+
+    # 1. L'artefact, d'abord et quoi qu'il arrive.
     if out:
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        out.write_text(document, encoding="utf-8")
         print(f"ecrit : {out}", file=sys.stderr)
+
+    # 2. L'echo, qui ne doit jamais faire echouer la campagne. Une console
+    #    incapable d'encoder un accent voit des points d'interrogation, pas
+    #    une trace d'exception.
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    try:
+        print(document)
+    except UnicodeEncodeError:
+        sys.stdout.buffer.write(document.encode(encoding, errors="replace"))
+        sys.stdout.buffer.write(b"\n")
+        sys.stdout.flush()
+        print(
+            f"NOTE : console en {encoding}, rapport affiche avec substitutions. "
+            "Le fichier ecrit, lui, est complet et en UTF-8.",
+            file=sys.stderr,
+        )
 
     # Point de passage unique de tous les rapports de campagne : c'est ici que
     # le suivi MLflow du §3 se branche, et nulle part ailleurs.
