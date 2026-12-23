@@ -112,26 +112,33 @@ modèle, ≤ 60 s**. Checkpointer pour reprendre après l'interruption humaine.
 compteurs appliqués par le code, horloge mise en pause pendant l'attente
 humaine, interruption réelle adossée à un checkpointer.
 
-## 8 — API, interface, authentification — 🟡 interface faite, **API jamais écrite**
+## 8 — API, interface, authentification ✅
 
 FastAPI avec OIDC/JWT et RBAC devant l'ensemble. Streamlit : conversation,
 photo, panneau des sources, et écran d'approbation affichant le contenu
 **exact** du ticket à créer.
 
-*Acceptation* : **non atteinte sur sa partie HTTP.**
+*Acceptation* : atteinte.
 
 - interface Streamlit réelle, photo, panneau des sources, écran d'approbation ✅
 - identité vérifiée, RBAC appliqué au niveau de la récupération ✅ — étanchéité
   mesurée à 1,000 sur 150 scénarios
-- scénario complet — question, réponse sourcée, historique MCP, ticket préparé,
-  approuvé, créé une seule fois ✅, mais **en ligne de commande et dans
-  l'interface, pas derrière une API**
-- **FastAPI : aucune ligne de code.** `fastapi` et `uvicorn` ne sont déclarés
-  que comme extra optionnel `api` dans `pyproject.toml` ❌
+- **API FastAPI** ✅ — `python -m maintidoc.api`, documentation interactive sur
+  `/docs`, 16 tests sans modèle. Vérifiée en HTTP réel : recherche sourcée,
+  historique MCP, jeton invalide refusé en 401.
+- scénario complet accessible en ligne de commande, dans l'interface **et**
+  derrière l'API ✅
 
-> Cette section affirmait « le tout en HTTP ✅ ». C'était faux : il n'existe
-> aucun module FastAPI dans le dépôt. L'affirmation est corrigée plutôt que
-> retirée, parce qu'un écart signalé vaut mieux qu'un écart effacé.
+> **Choix d'architecture imposé par la mesure.** La chaîne met 33 à 110 s sur
+> cette machine. `POST /questions` rend donc **202 Accepted** et une adresse à
+> interroger, au lieu de bloquer la requête : un appel HTTP qui dure deux
+> minutes est coupé par les mandataires et n'apprend rien à l'appelant sur
+> l'avancement. La contrainte matérielle est convertie en contrat, pas
+> dissimulée.
+>
+> Cette section affirmait auparavant « le tout en HTTP ✅ » alors qu'aucune
+> ligne de FastAPI n'existait. L'affirmation est maintenant vraie, et les
+> tests sont ce qui la rend vérifiable.
 
 ## 9 — Évaluation et tests d'injection ✅
 
@@ -158,7 +165,7 @@ La répartition du jeu a elle aussi été corrigée : les 150 scénarios totalis
 le bon nombre mais quatre des six catégories du §10 étaient absentes. Détail
 dans [preuves/10_cahier_des_charges.md](preuves/10_cahier_des_charges.md).
 
-## 10 — Fine-tuning du reranker, MLOps, livraison — 🟡
+## 10 — Fine-tuning du reranker, MLOps, livraison — 🟡 MLOps fait, entraînement non
 
 800 à 1 500 triplets (question, passage pertinent, négatif difficile) — les
 négatifs difficiles doivent provenir de la **même famille d'équipements**, sinon
@@ -182,8 +189,11 @@ masqué.
 - **entraînement jamais lancé** : le reranker ne tient pas en mémoire ici,
   aucun gain n'est revendiqué ❌
 - **aucun jeu de triplets n'existe** ❌ — ni fichier, ni code qui en produise
-- **suivi MLflow : aucune ligne de code** ❌ — le serveur tourne désormais dans
-  la composition, mais rien dans le projet ne journalise vers lui
+- **suivi MLflow** ✅ — `maintidoc/mlops/tracking.py`, branché sur le point de
+  passage unique des rapports de campagne. 50 métriques, les paramètres et le
+  rapport JSON en pièce jointe, vérifiés sur le serveur de la composition.
+  Dégradation explicite si MLflow est injoignable : la campagne rend son
+  rapport et le dit.
 
 > Deux affirmations de cette section étaient fausses : « 910 triplets ✅ » — ce
 > nombre n'apparaît nulle part ailleurs dans le dépôt, aucun fichier ne les

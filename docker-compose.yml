@@ -1,9 +1,12 @@
 # Composition MaintiDoc — la pile du §3 du cahier des charges.
 #
-# NON VERIFIEE : jamais lancee. La virtualisation materielle est desactivee
-# dans le BIOS de la machine de developpement (F10 -> System Configuration ->
-# Virtualization Technology -> Enabled). Les versions sont epinglees d'apres
-# celles reellement utilisees en developpement.
+# LANCEE ET VERIFIEE. Les cinq services demarrent et repondent : app (Streamlit)
+# 200, MLflow 200, Qdrant 200, SeaweedFS 200, PostgreSQL accepting connections.
+#
+# Le premier lancement reel a trouve un defaut que la lecture n'aurait pas
+# donne : l'image officielle de MLflow n'embarque aucun pilote de base de
+# donnees et meurt sur « ModuleNotFoundError: No module named 'psycopg2' ».
+# D'ou docker/mlflow.Dockerfile.
 #
 # Ce fichier leve au passage le defaut 15 : Qdrant en mode fichier n'accepte
 # qu'un seul processus, ce qui interdit une demonstration a plusieurs postes.

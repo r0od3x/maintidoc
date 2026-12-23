@@ -1,14 +1,12 @@
 # MaintiDoc — image applicative (interface + chaine de recherche).
 #
-# NON VERIFIEE : la virtualisation materielle est desactivee dans le BIOS de la
-# machine de developpement, Docker Desktop ne demarre donc pas. Ce fichier est
-# ecrit d'apres la documentation et la composition reelle du projet, mais il
-# n'a jamais ete construit. Le declarer « fait » sans l'avoir lance serait la
-# meme faute que l'« exit code 0 » de la phase 2, qui venait du shell et non du
-# programme.
+# CONSTRUITE ET LANCEE. L'avertissement precedent disait « jamais construite » :
+# la virtualisation a ete activee dans le BIOS, et l'image est desormais batie
+# (3,67 Go) et demarree dans la composition, interface Streamlit repondant 200
+# sur son point de sante, Qdrant et PostgreSQL joignables depuis le conteneur.
 #
-# Construction (une fois la virtualisation activee) :
-#   docker build -t maintidoc:dev .
+# Construction :
+#   docker compose build app
 
 FROM python:3.12-slim AS base
 

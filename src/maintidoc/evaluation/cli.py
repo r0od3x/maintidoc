@@ -124,12 +124,22 @@ def _spec_scenarios(args: argparse.Namespace):
     return build_spec_scenarios(pages, args.facts), elements
 
 
-def _write(payload: dict, out) -> None:
+def _write(payload: dict, out, *, mlflow_run: str = "", tracking_uri: str = "") -> None:
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     if out:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"ecrit : {out}", file=sys.stderr)
+
+    # Point de passage unique de tous les rapports de campagne : c'est ici que
+    # le suivi MLflow du §3 se branche, et nulle part ailleurs.
+    if mlflow_run:
+        from maintidoc.mlops import log_campaign
+
+        result = log_campaign(
+            payload, run_name=mlflow_run, tracking_uri=tracking_uri or None
+        )
+        print(result.describe(), file=sys.stderr)
 
 
 def _progress(label: str):
@@ -251,7 +261,11 @@ def cmd_spec(args: argparse.Namespace) -> int:
     except Exception as exc:  # noqa: BLE001
         payload["outils_mcp"] = {"indisponible": f"{type(exc).__name__}: {exc}"}
 
-    _write(payload, args.out)
+    _write(
+        payload, args.out,
+        mlflow_run=args.mlflow_run or ("spec" if args.mlflow else ""),
+        tracking_uri=args.mlflow_uri,
+    )
     return 0
 
 
@@ -311,7 +325,11 @@ def cmd_citations(args: argparse.Namespace) -> int:
     payload = report.as_dict()
     payload["modele"] = settings.vlm_model
     payload["echantillon"] = f"{len(answerable)} des 70 scenarios repondables"
-    _write(payload, args.out)
+    _write(
+        payload, args.out,
+        mlflow_run=args.mlflow_run or ("citations" if args.mlflow else ""),
+        tracking_uri=args.mlflow_uri,
+    )
     return 0
 
 
@@ -429,6 +447,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     citations.add_argument("--out", type=Path)
     citations.set_defaults(func=cmd_citations)
+
+    # Suivi d'experiences du §3, sur les deux campagnes qui produisent un
+    # rapport comparable d'une execution a l'autre.
+    for campaign in (spec, citations):
+        campaign.add_argument(
+            "--mlflow", action="store_true",
+            help="Journaliser la campagne vers MLflow",
+        )
+        campaign.add_argument(
+            "--mlflow-run", default="",
+            help="Nom de l'execution MLflow (implique --mlflow)",
+        )
+        campaign.add_argument(
+            "--mlflow-uri", default="",
+            help="Adresse du serveur MLflow (defaut : composition Docker)",
+        )
     return parser
 
 

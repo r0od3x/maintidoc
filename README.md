@@ -34,7 +34,7 @@ interne du dépôt (10 jalons) est conservée dans
 | 4 | Connecter MCP | **fait** — client réel, PostgreSQL |
 | 5 | Sécurité et gouvernance | **fait** — identité vérifiée, audit, injection |
 | 6 | Évaluation et fine-tuning | **partiel** — 150 scénarios **dans la répartition du §10** (corrigée en phase 10) ; 2 objectifs sur 4 tenus ; fine-tuning : résultat négatif argumenté |
-| 7 | Déploiement et produit final | **partiel** — interface réelle ; Docker écrit, **jamais construit** |
+| 7 | Déploiement et produit final | **fait** — interface réelle, **API FastAPI**, **suivi MLflow**, composition Docker **construite et lancée** (5 services) |
 
 Chiffres mesurés, pas estimés :
 
@@ -77,7 +77,7 @@ le système livré **diffère** des diagrammes de cadrage initiaux, et pourquoi.
 
 ```bash
 uv sync --group dev          # environnement reproductible (uv.lock)
-uv run pytest -q             # 361 tests hors modèles, ~45 s
+uv run pytest -q             # 385 tests hors modèles, ~50 s
 uv run ruff check .
 cp .env.example .env         # puis renseigner les valeurs locales
 ```

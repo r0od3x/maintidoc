@@ -27,8 +27,8 @@
     "mrr@10": 0.7095,
     "etancheite_acl": 1.0,
     "fuites": [],
-    "latence_ms_p95": 3.1,
-    "latence_ms_mediane": 2.1,
+    "latence_ms_p95": 3.4,
+    "latence_ms_mediane": 1.5,
     "par_famille": {
       "acces": {
         "n": 10,

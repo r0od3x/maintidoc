@@ -109,7 +109,7 @@ système livré**, et plusieurs de leurs composants n'ont jamais existé.
 
 | Diagramme | Réalité | Raison |
 |---|---|---|
-| Backend **FastAPI** | **n'existe pas** | jamais écrit — écart assumé, pas masqué |
+| Backend **FastAPI** | **écrit et vérifié** | `python -m maintidoc.api` — mais asynchrone, voir ci-dessous |
 | Base vectorielle **PGVector** | **Qdrant** | choisi pour la fusion multi-branches |
 | Indexation **LlamaIndex** | code propre | LlamaIndex ne subsiste que dans `demo/` et `legacy/` |
 | **Qwen3.8:27B** | **Qwen2.5-VL 3B / 7B** | 27B ne tient pas dans 4 Go de VRAM |
@@ -117,8 +117,14 @@ système livré**, et plusieurs de leurs composants n'ont jamais existé.
 | 1 manuel, 9 pages, Mac M3 36 Go | 51 documents, 352 éléments, RTX 3050 4 Go | corpus porté au §2, machine imposée |
 
 Ces écarts ne sont pas des retards : ce sont des décisions prises **sous
-mesure**, chacune documentée là où elle a été prise. La seule exception est
-FastAPI, qui est une absence pure et signalée comme telle.
+mesure**, chacune documentée là où elle a été prise.
+
+**L'API diffère du diagramme sur un point qui compte.** Le schéma la montre
+comme un appel synchrone : question d'un côté, réponse de l'autre. La chaîne
+met 33 à 110 s sur cette machine, donc `POST /questions` rend **202 Accepted**
+et une adresse à interroger. Un appel HTTP de deux minutes est coupé par les
+mandataires, et n'apprend rien à l'appelant sur l'avancement. La recherche
+seule, elle, reste synchrone : son p95 est de 3,1 ms.
 
 ## 6. Risques
 

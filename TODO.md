@@ -26,6 +26,7 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 | 8 | Murs materiels | 🟡 **plantages supprimes ; redemarrage requis** | [08_murs_materiels.md](docs/preuves/08_murs_materiels.md) |
 | 9 | Chaine complete de bout en bout | ✅ **`answered` en 33–39 s ; ticket approuve par un 2e processus** | [09_chaine_complete.md](docs/preuves/09_chaine_complete.md) |
 | 10 | Jeu de test du §10, dans sa repartition | 🟡 **150 scenarios conformes ; 2 objectifs sur 4 tenus** | [10_cahier_des_charges.md](docs/preuves/10_cahier_des_charges.md) |
+| 11 | API HTTP et suivi MLflow | ✅ **FastAPI verifie en HTTP reel ; 50 metriques dans MLflow** | [11_api_mlops.md](docs/preuves/11_api_mlops.md) |
 
 ---
 
