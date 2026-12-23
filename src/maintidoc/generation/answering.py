@@ -158,7 +158,11 @@ class Answerer:
                 "Generation interrompue par la limite de tokens : augmenter num_predict."
             )
 
-        answer = parse_answer(response.text)
+        # Validation des sorties par un analyseur LangChain (§6), strict :
+        # une reponse tronquee est refusee, pas reparee (`langchain_bridge`).
+        from maintidoc.langchain_bridge import AnswerV1Parser
+
+        answer = AnswerV1Parser().parse(response.text)
 
         # 1. Structural: was this reference actually transmitted?
         structural = verify_structural(answer, bundle)

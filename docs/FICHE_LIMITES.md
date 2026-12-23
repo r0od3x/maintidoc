@@ -350,12 +350,12 @@ gabarit et non le domaine. **Resultat negatif documente**, pas lacune.
 
 | # | Limite | Portee |
 |---|---|---|
-| — | `neutralise()` est ecrit et teste mais **pas encore branche** sur la construction du prompt | la defense anti-injection qui tient n'est pas active |
-| — | `--groups` permet encore a l'appelant de **declarer** ses groupes | un intrus s'attribue ce qu'il veut ; l'evenement est journalise (`identity_self_asserted`) mais l'acces est accorde |
-| 14 | `maintenance` est un parapluie accorde par **tous** les documents | le cloisonnement par famille ne vaut que pour un appelant qui ne le porte pas |
-| — | Jetons **HS256** a secret partage, pas RS256/JWKS | pas de rotation de cle, pas de verification par cle publique |
-| 10 | `MemorySaver` : une approbation en attente ne survit pas au redemarrage | un ticket en attente de validation est perdu |
-| 12 | Les erreurs MCP renvoient `isError: false` | un client ne distingue pas un refus d'un succes |
+| — | ~~`neutralise()` pas encore branche~~ | ✅ **branche** depuis la phase 9 : `format_evidence` encadre chaque extrait (`prompting.py`) ; l'enonce etait perime |
+| — | `--groups` (CLI) et le mode « Declaree par l'appelant » (interface) laissent l'appelant **declarer** ses groupes | ouvert, **volontaire pour la demonstration** : l'evenement est journalise (`identity_self_asserted`). Le mode jeton, lui, lit les groupes dans l'annuaire du serveur |
+| 14 | ~~`maintenance` est un parapluie accorde par tous les documents~~ | ✅ corrige : **5 → 0** document SAN visible a `tech-nrj` en mode jeton |
+| — | Jetons **HS256** a secret partage, pas RS256/JWKS | ouvert : pas de rotation de cle, pas de verification par cle publique |
+| 10 | ~~`MemorySaver` : approbation perdue au redemarrage~~ | ✅ corrige : SQLite, approbation tranchee par un autre processus |
+| 12 | ~~Les erreurs MCP renvoient `isError: false`~~ | ✅ corrige |
 
 Le point le plus important de la phase 5 reste acquis : **le controle d'acces
 est correct des deux cotes** (MCP et recherche), avec etancheite 1,000 mesuree.
@@ -538,7 +538,7 @@ ailleurs — la chaine complete rend `answered` en 33 a 39 s.
 | # | Livrable | Etat | Ou |
 |---|---|---|---|
 | 1 | Cadrage et architecture | ✅ objectifs, perimetre, diagrammes, flux, risques | [CADRAGE.md](CADRAGE.md) |
-| 2 | Depot documente | ✅ code, README, environnement reproductible, prompts, scripts, **496 tests** (+ 5 d'interface sous `-m infra`) | [README](../README.md) |
+| 2 | Depot documente | ✅ code, README, environnement reproductible, prompts, scripts, **507 tests** (+ 5 d'interface sous `-m infra`) | [README](../README.md) |
 | 3 | Prototype | 🟡 question + photo, reponse sourcee, MCP, ticket approuve — la photo herite du defaut 8 | [09](preuves/09_chaine_complete.md) |
 | 4 | Evaluation | 🟡 jeu de test, resultats ✅ ; la **comparaison avant/apres adaptation** est un resultat negatif argumente, pas une comparaison | [10](preuves/10_cahier_des_charges.md) |
 | 5 | Fiche de limites | ✅ ce document | — |

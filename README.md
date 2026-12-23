@@ -83,7 +83,7 @@ le système livré **diffère** des diagrammes de cadrage initiaux, et pourquoi.
 
 ```bash
 uv sync --group dev          # environnement reproductible (uv.lock)
-uv run pytest -q             # 496 tests hors modèles et infra, ~40 s
+uv run pytest -q             # 507 tests hors modèles et infra, ~40 s
 uv run ruff check .
 cp .env.example .env         # puis renseigner les valeurs locales
 ```
@@ -535,6 +535,22 @@ d'intervention.
 uv run python -m maintidoc.agent agents             # les 3 agents, rôle, outils
 uv run python -m maintidoc.agent agents --mermaid   # graphe complet, sous-graphes dépliés
 ```
+
+**LangChain : prompting, validation des sorties, récupération (§6).**
+[langchain_bridge.py](src/maintidoc/langchain_bridge.py) porte les trois
+composants que le §6 attribue à LangChain, sur le chemin réel :
+
+| Composant LangChain | Rôle | Propriété conservée |
+|---|---|---|
+| `ChatPromptTemplate` | rend les prompts versionnés de `prompts/` | identique à l'octet au rendu précédent |
+| `BaseOutputParser` (`AnswerV1Parser`) | valide la réponse contre `AnswerV1` | **stricte** : une réponse tronquée est refusée |
+| `BaseRetriever` (`EvidenceRetriever`) | expose la recherche hybride | l'identité est liée à la construction |
+
+L'analyseur n'est **pas** `PydanticOutputParser` : mesuré, celui-ci referme un
+JSON tronqué et valide une réponse coupée au milieu d'une phrase — or les
+coupures arrivent ici (défaut 34). Le modèle n'est pas un `ChatModel` LangChain :
+le client du projet impose le schéma au décodage et passe par le compteur de
+budget, qu'un adaptateur de plus contournerait.
 
 **Les budgets sont des compteurs, pas des consignes.** Le cahier des charges
 fixe 3 appels MCP, 6 appels modèle, 60 secondes : ils sont appliqués par le

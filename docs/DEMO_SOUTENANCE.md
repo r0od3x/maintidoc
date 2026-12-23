@@ -111,20 +111,29 @@ qu'il faut dire : **le decoupage suit les droits, pas seulement les etapes**.
 L'agent documentaire tient une vue MCP sans `create_ticket` ; une injection
 dans un passage recupere arrive donc chez un agent qui ne peut pas ecrire.
 
-**Verifie le 23 decembre vers 19 h 30**, 3B, chaine reelle (budget porte a 300 s
-pour cet essai seulement : le 3B depasse les 60 s, le 7B les tient) :
+**Chaine reelle verifiee le 23 decembre a 19 h 42, 7B, deux processus :**
 
 ```
+Processus 1 (ask --ticket --differer)                    40,4 s / 60 s
 Parcours : agent: agent_documentaire -> check_access -> retrieve (tour 1)
   -> equipement reconnu: SAN-2000 -> consult_history (MCP)
-  -> agent: agent_redacteur -> compose -> verify: needs_clarification
+  -> agent: agent_redacteur -> compose -> verify: answered
+  -> agent: agent_maintenance -> draft_ticket -> await_approval (interruption humaine)
+
+Processus 2 (approve --oui) : brouillon relu depuis le disque
+  -> create_ticket -> arret: ticket_created  TCK-5BEF39CFD5
+Rejeu : « Aucune approbation en attente » — la decision ne se rejoue pas.
 ```
 
-L'agent maintenance n'est **pas** appele : la reponse n'a pas tenu
-(`needs_clarification`), et l'orchestrateur ne transforme jamais une reponse
-incertaine en ticket. Le parcours complet jusqu'au ticket, interruption levee
-dans l'agent maintenance puis reprise par une **seconde instance** du graphe
-sur le meme fichier SQLite, est fixe par `tests/test_trois_agents.py`.
+`await_approval` apparait deux fois dans la trace du second processus : a la
+reprise, LangGraph rejoue le noeud interrompu depuis son debut, et la note est
+reecrite. C'est le comportement documente de l'interruption, pas un double
+passage.
+
+**Et le contre-exemple, avec le 3B** (budget porte a 300 s pour cet essai) :
+la reponse revient `needs_clarification`, et l'agent maintenance **n'est pas
+appele** — l'orchestrateur ne transforme jamais une reponse incertaine en
+ticket.
 
 ## 1 et 2 — Question avec photo, reponse citant page et figure
 
@@ -219,25 +228,17 @@ MAINTIDOC_VLM_MODEL=qwen2.5vl:7b uv run python -m maintidoc.agent ask \
 
 Montrer les sources : **que** des `UPS-*` et `OND-*`. Zero fuite SAN.
 
-> **Ne pas refaire ce point a l'interface en mode jeton.** La commande
-> ci-dessus passe `maintenance_energie` seul ; l'annuaire, lui, accorde a
-> `tech-nrj` le parapluie `maintenance` **en plus**, et la meme question fait
-> alors remonter **5 documents SAN**. Le filtre n'a pas change : la liste
-> d'acces du corpus est trop permissive (defaut 14).
+> **En mode jeton, la meme demonstration tient desormais.** Le groupe
+> parapluie `maintenance` a ete retire des listes d'acces (defaut 14) :
+> `tech-nrj` voyait 5 documents SAN, il en voit **0**, en ligne de commande, en
+> HTTP et dans l'interface.
 >
-> Si le jury demande a le voir dans l'interface avec un vrai jeton, utiliser un
-> equipement dont les documents n'accordent pas le parapluie :
+> Question utile aussi pour la preference d'equipement :
 >
 > > Que signifie le voyant orange fixe sur le **SAN-RACK 240** ?
 >
-> `SAN-R240-NOTE` remonte pour `tech-san`, **pas pour `tech-nrj`**. Meme
-> question, meme systeme, deux identites : c'est la demonstration qui tient
-> dans les deux chemins.
->
-> Cette question sert aussi au point de preference d'equipement : l'onglet
-> Mesures affiche « Equipement reconnu : `SAN-R240` » et les **6 preuves sur 6**
-> viennent du bon materiel. Avant la correction du defaut 20, le meme ecran
-> affichait « aucun » et melangeait SAN-R120, SAN-2000, SAN-2200 et SAN-3000.
+> L'onglet Mesures affiche « Equipement reconnu : `SAN-R240` » et les **6
+> preuves sur 6** viennent du bon materiel (defaut 20 corrige).
 
 **Acces, forme breve :** `--groups` vide → `check_access -> arret: access_denied`,
 avant toute recherche.
@@ -300,7 +301,7 @@ Chiffres a avoir en tete :
 | Etancheite ACL | **1,000** (0 fuite sur 150) |
 | p95 de recherche | 232,6 ms (dense) · **1,9 ms** (lexical) |
 | Chaine complete | **33–43 s** / budget 60 s |
-| Tests | **496** (+ 5 d'interface sous `-m infra`, en mode fichier comme serveur) |
+| Tests | **507** (+ 5 d'interface sous `-m infra`, en mode fichier comme serveur) |
 
 **Si le jury ouvre le §10 sur la composition du jeu** — c'est la question a
 preparer, parce que la reponse honnete est « corrigee en phase 10 » :

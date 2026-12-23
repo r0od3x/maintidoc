@@ -91,8 +91,13 @@ def prepare_answer_prompt(
     num_predict: int = 900,
     version: str = "v1",
 ) -> PreparedPrompt:
+    from maintidoc.langchain_bridge import render_messages
+
     template = load_prompt("answer", version, prompts_dir)
-    user = template.render_user(
+    # Rendu par un `ChatPromptTemplate` LangChain (§6), identique a l'octet au
+    # rendu `string.Template` d'avant : voir `tests/test_langchain_bridge.py`.
+    system, user = render_messages(
+        template,
         question=bundle.question,
         evidence=format_evidence(bundle.items),
         allowed_refs=format_allowed(bundle.items) or "(aucune)",
@@ -100,7 +105,7 @@ def prepare_answer_prompt(
     images = load_images(bundle, content)
     return PreparedPrompt(
         request=GenerationRequest(
-            system=template.system,
+            system=system,
             user=user,
             images=tuple(images),
             schema=answer_json_schema(),
@@ -122,13 +127,15 @@ def prepare_evidence_check_prompt(
     version: str = "v1",
     num_ctx: int = 4096,
 ) -> tuple[GenerationRequest, PromptTemplate]:
+    from maintidoc.langchain_bridge import render_messages
+
     template = load_prompt("evidence_check", version, prompts_dir)
-    user = template.render_user(
-        claim=claim, source_ref=ref, source_content=content_text
+    system, user = render_messages(
+        template, claim=claim, source_ref=ref, source_content=content_text
     )
     return (
         GenerationRequest(
-            system=template.system,
+            system=system,
             user=user,
             schema=None,
             num_ctx=num_ctx,
