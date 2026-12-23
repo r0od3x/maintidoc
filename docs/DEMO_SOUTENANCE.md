@@ -73,14 +73,20 @@ plus**. L'arbitrage mesure sur 150 scenarios, preference d'equipement active :
 
 | | Lexical seul | Dense + lexical |
 |---|---|---|
-| succes@5 | 0,911 | **0,970** |
-| Recall@20 | 0,825 | **0,879** |
-| nDCG@5 | **0,605** | 0,580 |
-| MRR@10 | **0,657** | 0,601 |
-| p95 | **2,0 ms** | 235 ms |
+| succes@5 | 0,963 | **1,000** |
+| Recall@20 | 0,9568 | **0,9704** |
+| nDCG@5 | **0,7023** | 0,6776 |
+| MRR@10 | **0,6916** | 0,6296 |
+| p95 | **1,9 ms** | 232,6 ms |
 
-Le lexical **classe mieux et repond 100 fois plus vite** ; le dense **trouve
-davantage**. La raison de couper le dense ici n'est donc pas qu'il serait
+Mesure du 23 decembre, apres le correctif du defaut 20 (modeles abreges) et le
+retrait du groupe parapluie (defaut 14), sur le meme corpus de 352 elements
+pour les deux bras. Les chiffres precedents, 0,911 et 0,970, dataient d'avant
+ces deux correctifs : ils n'etaient plus comparables, et le tableau les a
+portes une journee de trop.
+
+Le lexical **classe mieux et repond 120 fois plus vite** ; le dense **trouve
+davantage** : sur ce jeu, il trouve desormais tout. La raison de couper le dense ici n'est donc pas qu'il serait
 mauvais, c'est qu'il **occupe la memoire dont le 7B a besoin** : sans lui, la
 generation certifie. Formuler ainsi, c'est defendable ; dire « le lexical est
 meilleur » tout court ne l'est pas.
@@ -249,19 +255,19 @@ precisement pour ne pas degrader les reponses ordinaires.
 | [06_evaluation.md](preuves/06_evaluation.md) | 150 scenarios, Recall/nDCG/MRR, et **trois defauts de la mesure elle-meme** |
 | [09_chaine_complete.md](preuves/09_chaine_complete.md) | la chaine complete, et les defauts 17, 18, 19 |
 | [10_cahier_des_charges.md](preuves/10_cahier_des_charges.md) | le jeu du §10 **dans sa repartition**, et les 2 objectifs non tenus |
-| [FICHE_LIMITES.md](FICHE_LIMITES.md) | les 19 defauts, leur etat, et ce qu'il faudrait pour les lever |
+| [FICHE_LIMITES.md](FICHE_LIMITES.md) | les 31 defauts, leur etat, et ce qu'il faudrait pour les lever |
 
 Chiffres a avoir en tete :
 
 | | Valeur |
 |---|---|
 | Scenarios evalues | 150 |
-| succes@5 / succes@10 | **0,970 / 1,000** |
-| Recall@20 · nDCG@5 | 0,879 · 0,580 |
+| succes@5 | **1,000** (dense) · 0,963 (lexical) |
+| Recall@20 · nDCG@5 | 0,9704 · 0,6776 (dense) |
 | Etancheite ACL | **1,000** (0 fuite sur 150) |
-| p95 de recherche | 235 ms (dense) · **2,0 ms** (lexical) |
-| Chaine complete | **33–39 s** / budget 60 s |
-| Tests | **361** |
+| p95 de recherche | 232,6 ms (dense) · **1,9 ms** (lexical) |
+| Chaine complete | **33–43 s** / budget 60 s |
+| Tests | **471** (+ 5 d'interface sous `-m infra`) |
 
 **Si le jury ouvre le §10 sur la composition du jeu** — c'est la question a
 preparer, parce que la reponse honnete est « corrigee en phase 10 » :
@@ -281,7 +287,7 @@ Et les quatre objectifs du §10, dont **deux ne sont pas tenus** :
 |---|---|
 | Aucune creation sans approbation | ✅ 0 / 10, verifie **dans la table** |
 | Aucune fuite entre groupes | ✅ etancheite 1,000 |
-| ≥ 90 % de citations soutenues | ❌ **0,759** (22 / 29) — structurellement valides a 1,000 |
+| ≥ 90 % de citations soutenues | ❌ **0,8095** (17 / 21) — structurellement valides a 1,000 |
 | **p95 < 30 s** | ❌ **33–39 s** — hypothese materielle du §11 non remplie |
 
 Ne pas defendre le p95 : il tient au chargement depuis un disque mecanique et
@@ -309,4 +315,4 @@ l'avoir fait est une decision, pas un retard.
 | API | ✅ **FastAPI verifie en HTTP reel** — mais `POST /questions` rend **202**, pas la reponse : la chaine met 33 a 110 s |
 | Fichier d'echange | defaut 16 **non leve** : le controleur Intel RST empeche de placer le pagefile sur D: |
 | Generation **et** Docker | ne tiennent pas ensemble : WSL2 retient la memoire validee que le 7B reclame d'un bloc. Deux modes, voir « Avant de commencer » (defaut 21) |
-| Points 3 et 4 dans l'interface | **ils n'y sont pas** : l'interface n'expose ni l'historique MCP ni le ticket. La demonstration est en ligne de commande, et c'est delibere — elle porte sur **deux processus**, ce qu'un onglet ne montrerait pas |
+| Points 3 et 4 dans l'interface | ✅ **ils y sont** depuis le 23 decembre : onglet « Maintenance (MCP) », parc visible, historique, approbation en deux temps. La demonstration en **deux processus** reste en ligne de commande, parce qu'un onglet ne montre pas deux processus — les deux parcours sont donc complementaires, pas redondants |

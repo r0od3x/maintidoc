@@ -479,14 +479,14 @@ arriere n'a jamais ete jouee. « Lance ici » n'est pas « deploye ».
 | # | Defaut | Etat | Section |
 |---|---|---|---|
 | 6 | la verification de dimension s'execute apres le chargement du modele | ✅ corrige | — |
-| 7 | la divergence de backend scinde silencieusement le corpus | ouvert | — |
-| 8 | branche visuelle au niveau du hasard | ouvert — cause : CLIP inadapte au trait technique | 3.2 |
+| 7 | la divergence de backend scinde silencieusement le corpus | ✅ corrige — comparaison version **et liste d'acces** au demarrage ; a detecte 33 documents perimes sur l'index serveur reel | 3.5 |
+| 8 | branche visuelle au niveau du hasard | 🟡 **ameliore, non resolu** — figure attendue dans les 5 premieres : **3,3 % → 16,7 %** apres completion en carre ; reste proche du hasard | 3.2 |
 | 9 | reordonnanceur nuisible, 87x plus lent | ouvert, branche desactivee | 3.1 |
 | 10 | approbation en attente perdue au redemarrage | ✅ corrige — SQLite, approbation tranchee par un autre processus | [09](preuves/09_chaine_complete.md) §6 |
 | 11 | ~~le 3B ne certifie pas, le 7B ne se charge pas~~ | ✅ **enonce faux** : le 7B certifie sans la branche dense | [09](preuves/09_chaine_complete.md) §5 |
 | 12 | les erreurs MCP renvoient `isError: false` | ✅ corrige | 5 |
 | 13 | rappel sensible a la formulation | 🟡 **mecanisme identifie et ecart divise par deux** : « signifie » n'existe que dans les 10 notes techniques | [09](preuves/09_chaine_complete.md) §8 |
-| 14 | `maintenance` est un groupe parapluie | ouvert, par conception du corpus — **mesure** : 0 fuite en ligne de commande, **5 en mode jeton** | 5 |
+| 14 | `maintenance` est un groupe parapluie | ✅ corrige — retire des 51 documents ; **5 → 0** document SAN visible a `tech-nrj` en mode jeton | 5 |
 | 15 | index local limite a un seul processus | ✅ **leve** — virtualisation activee, Qdrant en mode serveur dans la composition | 6 |
 | 16 | fichier d'echange insuffisant | 🟡 **borne, pas resolu** — RST contourne par un fichier fixe de 6 Go sur C ; limite stable ~21,7 Go, dense + 7B toujours hors d'atteinte | 2.3 |
 | 17 | le tri de preference ne triait rien (`getattr` avec repli) | ✅ corrige | [09](preuves/09_chaine_complete.md) §2 |
@@ -499,6 +499,11 @@ arriere n'a jamais ete jouee. « Lance ici » n'est pas « deploye ».
 | 24 | tout refus d'acces ressortait en **500** sur l'API (`AccessRefused` n'heritait pas de `PermissionError`, que la route attrapait) | ✅ corrige — 403 verifie en HTTP reel | 5.3 |
 | 25 | une campagne mesuree etait **detruite par son propre affichage** (`_write` imprimait avant d'ecrire ; console cp1252) | ✅ corrige — ecriture d'abord, echo non fatal | 5.3 |
 | 26 | `docker compose up -d` redemarre sans reconstruire : l'image sert du code perime en repondant HTTP 200 | 🟡 **detectable** — `scripts/verifier_image.sh` compare les empreintes | 5.3 |
+| 27 | `POST /questions` rendait **202 puis echouait** : le graphe appelait `answerer.answer()` sur `None` des que la generation etait coupee, c'est-a-dire **par defaut** | ✅ corrige — 501 nomme la route qui marche ; `resume_chain` portait deja cette forme | 5.4 |
+| 28 | l'interface **perdait sa recherche a chaque clic** : Streamlit rejoue le script, `st.button` rend `False`, la page se vidait — les points 3 et 4 du §14 etaient injouables dans l'onglet qui les porte | ✅ corrige — dossier conserve en session, invalide si l'identite change | 5.4 |
+| 29 | `seed.py` choisissait le groupe d'un equipement par **position** (`acl_groups[-1]`) : retirer le parapluie a rendu tout le parc reserve au responsable, 22 tests rouges d'un coup | ✅ corrige — selection nommee, famille sauf reserve explicite | 5.4 |
+| 30 | l'ingestion **perd 26 elements OCR en silence** quand `--ocr` est omis : 326 elements au lieu de 352, sans un mot | ouvert — la commande exacte est desormais dans la conduite | 5.4 |
+| 31 | l'instrumentation des refutations enregistrait `"S"` : `detect_model` rend une **chaine**, et `prefer[0]` en prenait la premiere lettre — le champ pour lequel 35 minutes de campagne avaient ete relancees | ✅ corrige — garde qui execute `run_citations`, au lieu de construire le dictionnaire puis de l'affirmer | 5.4 |
 
 Les defauts 17 a 20 ont ete trouves **en executant la chaine complete**, non en
 la relisant. Aucun n'aurait ete visible autrement : le 17 ne produisait aucune
@@ -530,7 +535,7 @@ ailleurs — la chaine complete rend `answered` en 33 a 39 s.
 | # | Livrable | Etat | Ou |
 |---|---|---|---|
 | 1 | Cadrage et architecture | ✅ objectifs, perimetre, diagrammes, flux, risques | [CADRAGE.md](CADRAGE.md) |
-| 2 | Depot documente | ✅ code, README, environnement reproductible, prompts, scripts, **429 tests** (+ 3 d'interface sous `-m infra`) | [README](../README.md) |
+| 2 | Depot documente | ✅ code, README, environnement reproductible, prompts, scripts, **471 tests** (+ 5 d'interface sous `-m infra`) | [README](../README.md) |
 | 3 | Prototype | 🟡 question + photo, reponse sourcee, MCP, ticket approuve — la photo herite du defaut 8 | [09](preuves/09_chaine_complete.md) |
 | 4 | Evaluation | 🟡 jeu de test, resultats ✅ ; la **comparaison avant/apres adaptation** est un resultat negatif argumente, pas une comparaison | [10](preuves/10_cahier_des_charges.md) |
 | 5 | Fiche de limites | ✅ ce document | — |

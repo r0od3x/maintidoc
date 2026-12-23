@@ -207,16 +207,56 @@ sur les 150.
 
 | Indicateur | Valeur |
 |---|---:|
-| Validite structurelle | **1,000** (29 / 29) |
-| Citations soutenues | **0,759** (22 / 29) |
-| Citations refutees | 7 |
+| Validite structurelle | **1,000** (21 / 21) |
+| Citations soutenues | **0,8095** (17 / 21) |
+| Citations refutees | 4 |
 | Abstentions du verificateur | **0** |
+| Reponses malformees | 1 sur 10 |
 | Seuil de 90 % | **non atteint** |
 
 Lecture : **toutes** les citations pointent vers un element reellement transmis
-au modele — c'est la validite structurelle, et elle est acquise. Mais une
-citation sur quatre ne soutient pas l'affirmation qu'elle accompagne. Le
-modele cite juste, et argumente a cote.
+au modele — c'est la validite structurelle, et elle est acquise. Une citation
+sur cinq, en revanche, ne soutient pas l'affirmation qu'elle accompagne.
+
+#### Pourquoi, exactement — les quatre refutations, lues une par une
+
+La formule « le modele cite juste, et argumente a cote » figurait ici. Elle
+etait **inversee**, et elle a tenu tant que le rapport ne transportait que le
+taux. Il porte desormais le detail de chaque refutation, et les quatre disent
+toutes la meme chose :
+
+| Scenario | Citation refutee | Motif du verificateur |
+|---|---|---|
+| textuel_000 | `SAN-2000-PROC:p2:p02_text_01` | « ne mentionne pas le voyant vert ni sa signification » |
+| textuel_004 | `SAN-2200-PROC:p2:p02_text_01` | « decrit des etapes de procedure, sans le voyant » |
+| textuel_006 | `SAN-2200-MANU:p2:p02_text_01` | « ne mentionne pas le voyant bleu clignotant » |
+| textuel_006 | `SAN-2200-PROC:p2:p02_text_01` | « ne donne pas de recommandation sur sa lecture » |
+
+Les quatre portent le **bon equipement** — `SAN-2000` pour une question sur le
+SAN-LAB 2000, `SAN-2200` pour le SAN-LAB 2200 — et le **mauvais passage** :
+`p02_text_01`, le paragraphe d'introduction de la procedure ou du manuel, qui
+renvoie au tableau des voyants sans en donner le contenu.
+
+Ce n'est donc pas l'hypothese du voisinage — « une source corroborante d'un
+modele voisin n'appuie pas une affirmation portant sur un autre » — qui est en
+cause : aucun modele voisin n'apparait. Le modele **argumente juste et cite a
+cote**. Il cite l'ensemble des documents du bon equipement que la recherche lui
+a remis, y compris ceux qui ne portent pas le fait, alors que `AnswerV1` ne
+prevoit aucun marqueur en ligne permettant de rattacher une citation a une
+phrase precise : la citation est au niveau de la reponse, et le verificateur,
+lui, juge chaque citation contre la reponse entiere.
+
+Deux pistes, toutes deux hors de ce qui a ete mesure : n'autoriser la citation
+que des elements dont le verificateur confirme le soutien — ce qui ferait du
+controle un filtre et non plus une mesure —, ou faire porter la citation par la
+phrase plutot que par la reponse, ce qui demande de changer `AnswerV1` et de
+reprendre la phase 5. Aucune des deux n'est faite.
+
+**Une reponse sur dix est malformee.** Le 7B a produit, pour un scenario, un
+JSON tronque contenant du texte chinois (`需要进一步澄清`, « il faut d'autres
+precisions »). Le contrat `AnswerV1` l'a rejetee, ce qui est le comportement
+voulu — mieux vaut une erreur comptee qu'une reponse inventee — mais le taux de
+malformation du modele de demonstration appartient au bilan, et le voici.
 
 #### Pourquoi le premier chiffre etait 0,16, et pourquoi il ne voulait rien dire
 

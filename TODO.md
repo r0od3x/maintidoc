@@ -167,7 +167,7 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 ## Etat permanent
 
 ```
-429 passed, 39 deselected   ·   ruff : propre
+471 passed, 41 deselected   ·   5 d’interface sous -m infra   ·   ruff : propre
 Interface de bout en bout : `pytest tests/test_ui_parcours.py -m infra` (exige Qdrant serveur)
 Composition Docker : qdrant 6333, postgres 5432, seaweedfs 8333, mlflow 5000, app 8501
 Index : 351 points texte + 46 visuels, en fichier local ET sur le serveur Qdrant

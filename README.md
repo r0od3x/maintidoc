@@ -83,7 +83,7 @@ le système livré **diffère** des diagrammes de cadrage initiaux, et pourquoi.
 
 ```bash
 uv sync --group dev          # environnement reproductible (uv.lock)
-uv run pytest -q             # 429 tests hors modèles et infra, ~50 s
+uv run pytest -q             # 471 tests hors modèles et infra, ~40 s
 uv run ruff check .
 cp .env.example .env         # puis renseigner les valeurs locales
 ```
@@ -134,8 +134,12 @@ documents.
 
 ```bash
 uv sync --extra ingestion
-uv run python -m maintidoc.ingestion ingest          # idempotent
-uv run python -m maintidoc.ingestion ingest --ocr    # si Tesseract est installe
+# `--ocr` n'est pas optionnel en pratique : sans lui l'ingestion rend
+# 326 elements au lieu de 352 — les 26 textes lus sur les figures manquent,
+# et rien ne le signale (defaut 30). Toujours l'utiliser.
+uv run python -m maintidoc.ingestion ingest --ocr \
+  --tesseract "C:/chemin/vers/tesseract.exe"
+uv run python -m maintidoc.ingestion stats           # doit afficher 352
 uv run python -m maintidoc.ingestion stats
 uv run python -m maintidoc.ingestion show SAN-MAN-001 --page 2
 ```
