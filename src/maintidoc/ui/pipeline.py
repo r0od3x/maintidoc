@@ -26,11 +26,13 @@ from maintidoc.retrieval import (
     Bm25Index,
     NoReranker,
     Retriever,
+    Space,
     VectorStore,
     build_reranker,
     build_text_embedder,
     build_visual_encoder,
 )
+from maintidoc.retrieval.coherence import Divergence, compare, signature
 from maintidoc.retrieval.equipment import detect_model, document_codes
 
 #: Ce que l'interface sait faire sans modele de generation.
@@ -53,6 +55,8 @@ class Readiness:
     reranker: bool = False
     generation: bool = False
     reasons: dict[str, str] = field(default_factory=dict)
+    #: Defaut 7 : ce qui separe l'index du corpus derive, vide si tout concorde.
+    divergence: Divergence = field(default_factory=Divergence)
 
     @property
     def mode(self) -> str:
@@ -69,6 +73,11 @@ class Readiness:
             ("Recherche visuelle (CLIP)", self.visual, self.reasons.get("visual", "")),
             ("Reordonnanceur", self.reranker, self.reasons.get("reranker", "")),
             ("Generation", self.generation, self.reasons.get("generation", "")),
+            (
+                "Index et corpus concordants",
+                self.divergence.coherent,
+                self.reasons.get("coherence", ""),
+            ),
         ]
 
 
@@ -188,6 +197,22 @@ def build_pipeline(
                     "avec MAINTIDOC_QDRANT_LOCAL=false."
                 ) from exc
             raise
+    # Defaut 7 : la branche lexicale vient d'etre reconstruite depuis
+    # `derived/`, la branche dense interroge un index ecrit ailleurs. Rien ne
+    # garantissait qu'ils decrivent le meme corpus, et la fusion RRF melangeait
+    # alors deux etats du monde en silence. On compare avant de servir.
+    readiness.divergence = compare(
+        {
+            element.document_id: signature(
+                element.document_version, element.acl_groups
+            )
+            for element in elements
+        },
+        store.indexed_documents(Space.TEXT),
+    )
+    if not readiness.divergence.coherent:
+        readiness.reasons["coherence"] = readiness.divergence.motif()
+
     retriever = Retriever(
         store,
         text_embedder=text_embedder,
@@ -275,4 +300,29 @@ def search(
         image=image,
         prefer_documents=detect_model(question, pipeline.equipment_codes),
         top_k=top_k,
+    )
+
+
+def build_service(settings, derived: Path):
+    """Monte le service de maintenance (MCP) pour l'interface.
+
+    Les points 3 et 4 du §14 — historique d'equipement, puis ticket prepare,
+    approuve et cree — existaient en ligne de commande et dans l'API, mais pas
+    dans l'interface. Le deroule de soutenance devait donc quitter l'ecran au
+    milieu de la demonstration, et la conduite le signalait comme « a ne pas
+    promettre ». Le service est le meme objet que celui de l'API : meme depot,
+    meme signataire, donc meme politique d'acces et meme jeton a usage unique.
+
+    Monte ici plutot que dans la vue pour la meme raison que le reste du
+    module : une interface non testable est une interface dont les defauts se
+    decouvrent en soutenance.
+    """
+    from maintidoc.mcp_server.approvals import ApprovalSigner
+    from maintidoc.mcp_server.repository import MaintenanceRepository
+    from maintidoc.mcp_server.service import MaintenanceService
+
+    secret = settings.jwt_secret.get_secret_value() or "secret-de-developpement"
+    return MaintenanceService(
+        MaintenanceRepository(derived / "maintenance.sqlite3"),
+        ApprovalSigner(secret, ttl_seconds=settings.approval_token_ttl_seconds),
     )

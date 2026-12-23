@@ -221,6 +221,50 @@ class VectorStore:
             return 0
         return self.client.count(space.collection, exact=True).count
 
+    def indexed_documents(self, space: Space) -> dict[str, str]:
+        """`document_id -> signature`, lu dans les charges utiles.
+
+        La signature joint la version du document et une empreinte de ses
+        listes d'acces : voir `coherence.signature`, et la raison pour
+        laquelle la version seule ne suffisait pas.
+
+        Sert la detection de divergence du defaut 7. Parcourt la collection en
+        ne demandant que deux champs de charge utile et **aucun vecteur** : sur
+        les 351 points de ce corpus l'appel coute quelques millisecondes, ce
+        qui le rend acceptable au demarrage de la chaine.
+
+        Un document dont les elements porteraient deux versions — un index
+        reindexe a moitie — rend la plus grande, de sorte qu'une reindexation
+        interrompue se signale comme une divergence et non comme un etat sain.
+        """
+        from maintidoc.retrieval.coherence import signature
+
+        if not self.client.collection_exists(space.collection):
+            return {}
+        releve: dict[str, str] = {}
+        offset = None
+        while True:
+            points, offset = self.client.scroll(
+                collection_name=space.collection,
+                limit=256,
+                with_payload=["document_id", "document_version", "acl_groups"],
+                with_vectors=False,
+                offset=offset,
+            )
+            for point in points:
+                payload = point.payload or {}
+                document = payload.get("document_id")
+                version = payload.get("document_version")
+                if not document or not version:
+                    continue
+                empreinte = signature(str(version), payload.get("acl_groups") or [])
+                known = releve.get(document)
+                if known is None or empreinte > known:
+                    releve[document] = empreinte
+            if offset is None:
+                break
+        return releve
+
     # --- writing ----------------------------------------------------------
 
     def upsert(
