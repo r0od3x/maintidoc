@@ -32,6 +32,7 @@ from maintidoc.ui.pipeline import (
     MODE_COMPLET,
     StoreBusy,
     build_pipeline,
+    open_store,
     search,
 )
 
@@ -40,8 +41,25 @@ DERIVED = CORPUS_DIR / "derived"
 st.set_page_config(page_title="MaintiDoc", page_icon="🔧", layout="wide")
 
 
-@st.cache_resource(show_spinner="Chargement des index et des modeles...")
-def _pipeline(dense: bool, visual: bool, rerank: bool, generation: bool):
+@st.cache_resource(show_spinner="Ouverture de l'index...")
+def _store():
+    """Un seul magasin par processus, partage par toutes les variantes.
+
+    Qdrant en mode fichier refuse une seconde ouverture meme depuis le meme
+    processus : chaque combinaison de cases rouvrait le magasin, et cocher
+    « Generation » apres le premier affichage butait sur le verrou (defaut 33).
+    """
+    return open_store(get_settings(), DERIVED)
+
+
+# `max_entries=1` : une seule chaine en memoire. Sans cela, passer de « dense »
+# a « generation » gardait BGE-M3 charge dans la variante precedente, et le 7B
+# ne trouvait plus la memoire qu'il lui faut.
+@st.cache_resource(show_spinner="Chargement des modeles...", max_entries=1)
+def _pipeline(
+    dense: bool, visual: bool, rerank: bool, generation: bool,
+    model: str, llm_check: bool,
+):
     return build_pipeline(
         get_settings(),
         DERIVED,
@@ -49,6 +67,9 @@ def _pipeline(dense: bool, visual: bool, rerank: bool, generation: bool):
         visual=visual,
         rerank=rerank,
         generation=generation,
+        store=_store(),
+        model=model,
+        llm_check=llm_check,
     )
 
 
@@ -330,11 +351,114 @@ def _effectuer_recherche(pipeline, question, principal, verified, photo, top_k, 
     }
 
 
+def _reponse_tab(pipeline, result) -> None:
+    """La reponse redigee — code qui n'avait jamais tourne.
+
+    La generation ne demarrait pas (defaut 32), donc cet onglet n'a jamais
+    execute sa branche « generation » avant le 23 decembre. Elle aurait leve
+    AttributeError a sa premiere ligne : `answer()` rend un `AnsweringResult`,
+    et l'onglet y lisait `.status`, `.citations`, `.uncertainties`, qui sont
+    les champs de `AnswerV1`, porte par `.answer`. Un defaut masque par un
+    autre ne se voit qu'une fois le premier corrige.
+
+    Un second essai si la reponse est malformee, **sans l'image** : voir plus
+    bas pourquoi un essai identique ne servirait a rien. Il est fait ici, dans
+    l'interface, et non dans `Answerer` : la campagne doit continuer a mesurer
+    le taux brut du modele, pas un taux lisse par une reprise.
+    """
+    from maintidoc.generation.answering import Answerer, MalformedAnswer
+    from maintidoc.generation.client import GenerationError
+
+    principal_answerer = pipeline.answerer
+    # Second essai **sans image**, pas a l'identique. Mesure : avec une figure
+    # dans le dossier, le prompt fait 3 960 jetons sur 4 096, la reponse est
+    # coupee a 136 jetons (`done_reason=length`), deux fois sur deux. Refaire
+    # le meme appel echoue donc de la meme facon ; retirer l'image libere
+    # ~1 073 jetons et la legende de la figure reste dans le texte.
+    # `content=None` est la voie deja prevue par `load_images`.
+    sans_image = Answerer(
+        principal_answerer.client,
+        checker=principal_answerer.checker,
+        content=None,
+        num_ctx=principal_answerer.num_ctx,
+        num_predict=principal_answerer.num_predict,
+    )
+    resultat = None
+    for essai, answerer in ((1, principal_answerer), (2, sans_image)):
+        try:
+            libelle = (
+                "Generation..." if essai == 1
+                else "Reponse coupee : nouvel essai sans l'image (legende conservee)..."
+            )
+            with st.spinner(libelle):
+                resultat = answerer.answer(result.bundle)
+            if essai == 2:
+                st.caption(
+                    "Reponse obtenue au second essai, sans l'image de la "
+                    "figure : avec elle, la fenetre de 4 096 jetons etait pleine."
+                )
+            break
+        except MalformedAnswer:
+            if essai == 2:
+                st.error(
+                    "Le modele a rendu deux reponses non conformes au contrat "
+                    "(JSON interrompu), avec puis sans l'image. Les preuves "
+                    "restent valables dans l'onglet Preuves ; reduire le nombre "
+                    "d'elements de preuve et relancer."
+                )
+                return
+        except GenerationError as exc:
+            st.error(
+                f"Le modele n'a pas repondu : {exc}. Le plus souvent, la "
+                "memoire : Docker Desktop ou la branche dense occupent ce que "
+                "le 7B demande."
+            )
+            return
+
+    reponse = resultat.answer
+    st.metric("Statut", reponse.status.value)
+    if resultat.downgraded:
+        st.warning(
+            "Reponse retrogradee : une citation au moins n'a pas ete jugee "
+            "soutenue par son passage."
+        )
+    st.write(reponse.answer)
+    if reponse.clarification_question:
+        st.info(f"Question de clarification : {reponse.clarification_question}")
+    for citation in reponse.citations:
+        st.caption(f"source : `{citation.ref}`")
+    for note in reponse.uncertainties:
+        st.warning(note)
+    for note in resultat.warnings:
+        st.caption(f"⚠ {note}")
+    st.caption(f"{resultat.model} · {resultat.elapsed_ms / 1000:.1f} s")
+
+
 def main() -> None:
     st.title("MaintiDoc — assistant documentaire de maintenance")
 
     st.sidebar.header("Configuration")
-    dense = st.sidebar.checkbox("Branche dense (BGE-M3)", value=True)
+    generation = st.sidebar.checkbox(
+        "Generation (Ollama)", value=True,
+        help="Redige une reponse citee. Exige Docker quitte (defaut 21).",
+    )
+    modele = st.sidebar.selectbox(
+        "Modele", ["qwen2.5vl:7b", "qwen2.5vl:3b"],
+        disabled=not generation,
+        help="7B : certifie ses citations, ~40 s. 3B : ~2x plus rapide, ne "
+             "certifie pas toujours — la reponse peut etre retrogradee.",
+    )
+    llm_check = st.sidebar.checkbox(
+        "Verifier les citations avec le modele", value=False,
+        disabled=not generation,
+        help="Un appel de plus, ~20 s. Decoche : verification lexicale, la "
+             "configuration mesuree qui certifie en 39 s.",
+    )
+    dense = st.sidebar.checkbox(
+        "Branche dense (BGE-M3)", value=not generation,
+        help="Ne tient pas a cote du 7B sur cette machine : a laisser decoche "
+             "avec la generation.",
+    )
     visual = st.sidebar.checkbox(
         "Branche visuelle (CLIP)", value=False,
         help="Defaut 8 : CLIP confond les schemas. Ameliore le rappel, degrade "
@@ -342,10 +466,6 @@ def main() -> None:
     )
     rerank = st.sidebar.checkbox("Reordonnanceur", value=False,
                                  help="Defaut 9 : 43,9 s/requete, nuit a la precision.")
-    generation = st.sidebar.checkbox(
-        "Generation (Ollama)", value=False,
-        help="Demande le 7B et Docker quitte (defaut 21). Le 3B ne certifie pas.",
-    )
 
     principal, identity_msg, verified = _principal_from_sidebar()
     if verified:
@@ -354,7 +474,7 @@ def main() -> None:
         st.sidebar.warning(f"⚠ {identity_msg}")
 
     try:
-        pipeline = _pipeline(dense, visual, rerank, generation)
+        pipeline = _pipeline(dense, visual, rerank, generation, modele, llm_check)
     except StoreBusy as exc:
         st.error(str(exc))
         st.caption(
@@ -399,7 +519,10 @@ def main() -> None:
         "Photo prise sur site (facultatif)", type=["png", "jpg", "jpeg"],
         help="§14.1 : la photo interroge l'espace visuel par l'image elle-meme.",
     )
-    top_k = st.slider("Elements de preuve", 3, 20, 8)
+    # 6, comme l'agent : la configuration mesuree. A 8, une figure entre dans
+    # le dossier, son image coute ~1 073 jetons, et il ne reste que 136 jetons
+    # de reponse dans la fenetre de 4 096 — le JSON est coupe (defaut 34).
+    top_k = st.slider("Elements de preuve", 3, 20, 6)
 
     # Streamlit rejoue le script entier a **chaque** interaction, et
     # `st.button` ne rend `True` que sur le passage qui suit le clic. Une
@@ -461,22 +584,18 @@ def main() -> None:
 
     with tabs[1]:
         if not ready.generation or pipeline.answerer is None:
+            # La raison reelle, pas une phrase fixe : la phrase fixe disait
+            # « Docker quitte, branche dense coupee » alors que la vraie cause
+            # etait un import errone (defaut 32). Une consigne generique
+            # renvoie l'utilisateur vers un probleme qu'il n'a pas.
+            motif = ready.reasons.get("generation", "raison inconnue")
             st.info(
-                "Generation indisponible dans cette session : les preuves "
-                "ci-contre sont rendues telles quelles, avec leurs references. "
-                "Un resume non certifie serait pire qu'une absence de resume. "
-                "Pour l'activer : Docker quitte, `MAINTIDOC_VLM_MODEL=qwen2.5vl:7b`, "
-                "branche dense coupee."
+                f"Generation indisponible : {motif}. Les preuves ci-contre sont "
+                "rendues telles quelles, avec leurs references — un resume non "
+                "certifie serait pire qu'une absence de resume."
             )
         else:
-            with st.spinner("Generation..."):
-                answer = pipeline.answerer.answer(result.bundle)
-            st.metric("Statut", answer.status.value)
-            st.write(answer.answer)
-            for citation in answer.citations:
-                st.caption(f"source : `{citation.ref}`")
-            for note in answer.uncertainties:
-                st.warning(note)
+            _reponse_tab(pipeline, result)
 
     with tabs[2]:
         _maintenance_tab(principal, question)

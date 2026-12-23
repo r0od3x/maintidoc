@@ -7,27 +7,26 @@ que parce que quelqu'un a clique : `item.text` au lieu de `excerpt`,
 sans navigateur. »
 
 C'etait faux. `streamlit.testing.v1.AppTest` execute reellement le script,
-rend les widgets et permet de cliquer. Ce qui manquait n'etait pas l'outil,
-c'etait l'index : en mode fichier, le second `at.run()` rouvre le magasin de
-vecteurs et se heurte au verrou — `st.cache_resource` ne survit pas au
-re-lancement d'AppTest. Avec Qdrant **en mode serveur**, le parcours complet
-passe.
+rend les widgets et permet de cliquer.
 
-Autrement dit, le defaut 15 (index verrouille a un seul processus) ne coutait
-pas seulement la demonstration multiposte : il coutait la testabilite de
-l'interface, et donc les trois defauts ci-dessus.
+Le diagnostic suivant etait faux lui aussi, et il a dure une journee. Ces tests
+echouaient en mode fichier sur « index deja ouvert », et on l'avait attribue a
+`st.cache_resource`, qui « ne survivrait pas au re-lancement d'AppTest ». Il
+survit. La vraie cause etait le defaut 33 : `_search` decoche les cases entre
+deux passages, ce qui change la cle du cache, donc construit une seconde chaine,
+donc **rouvre** le magasin — que Qdrant refuse de rouvrir, meme depuis le meme
+processus. Le meme geste, cocher « Generation », bloquait l'utilisateur reel.
+Le magasin est desormais ouvert une fois et partage, et ces tests passent en
+mode fichier comme en mode serveur.
 
-Ces tests exigent le serveur Qdrant peuple : ils portent le marqueur `infra`
-et sont ignores par defaut. Les lancer avec :
+Ils portent le marqueur `infra` (corpus derive et index peuples) et sont
+ignores par defaut :
 
-    docker compose up -d qdrant
-    MAINTIDOC_QDRANT_LOCAL=false MAINTIDOC_QDRANT_URL=http://127.0.0.1:6333 \\
-      uv run pytest tests/test_ui_parcours.py -m infra
+    uv run pytest tests/test_ui_parcours.py -m infra
 """
 
 from __future__ import annotations
 
-import os
 import re
 from pathlib import Path
 
@@ -52,11 +51,6 @@ def _token(user: str) -> str:
 def _app():
     from streamlit.testing.v1 import AppTest
 
-    if os.environ.get("MAINTIDOC_QDRANT_LOCAL", "").lower() not in ("false", "0"):
-        pytest.skip(
-            "exige Qdrant en mode serveur : en mode fichier, le second "
-            "re-lancement d'AppTest se heurte au verrou du magasin"
-        )
     return AppTest.from_file(APP, default_timeout=480)
 
 

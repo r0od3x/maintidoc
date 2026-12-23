@@ -117,6 +117,9 @@ def build_pipeline(
     visual: bool = False,
     rerank: bool = False,
     generation: bool = True,
+    store: VectorStore | None = None,
+    model: str | None = None,
+    llm_check: bool = False,
 ) -> Pipeline:
     """Assemble ce qui se charge, et note pourquoi le reste ne se charge pas.
 
@@ -182,21 +185,11 @@ def build_pipeline(
     # ouvrait quand meme le fichier local. Le serveur tournait donc a cote
     # sans servir a personne, et le defaut 15 — un seul processus a la fois —
     # restait entier dans le chemin applicatif.
-    if not settings.qdrant_local:
-        store = VectorStore.remote(settings.qdrant_url)
-        readiness.reasons["qdrant"] = f"serveur {settings.qdrant_url}"
-    else:
-        try:
-            store = VectorStore.local(derived / "qdrant")
-        except RuntimeError as exc:
-            if "already accessed" in str(exc):
-                raise StoreBusy(
-                    "L'index vectoriel est deja ouvert par un autre processus "
-                    "(Qdrant en mode fichier n'accepte qu'un seul acces). "
-                    "Fermer l'autre session, ou passer Qdrant en mode serveur "
-                    "avec MAINTIDOC_QDRANT_LOCAL=false."
-                ) from exc
-            raise
+    if store is None:
+        store = open_store(settings, derived)
+    readiness.reasons["qdrant"] = (
+        "fichier local" if settings.qdrant_local else f"serveur {settings.qdrant_url}"
+    )
     # Defaut 7 : la branche lexicale vient d'etre reconstruite depuis
     # `derived/`, la branche dense interroge un index ecrit ailleurs. Rien ne
     # garantissait qu'ils decrivent le meme corpus, et la fusion RRF melangeait
@@ -225,7 +218,9 @@ def build_pipeline(
 
     answerer = None
     if generation:
-        answerer, reason = _try_generation(settings, corpus)
+        answerer, reason = _try_generation(
+            settings, corpus, model=model, llm_check=llm_check
+        )
         readiness.generation = answerer is not None
         if reason:
             readiness.reasons["generation"] = reason
@@ -244,39 +239,76 @@ def build_pipeline(
     )
 
 
-def _try_generation(settings, corpus: CorpusStore) -> tuple[Any | None, str]:
+def open_store(settings, derived: Path) -> VectorStore:
+    """Ouvre le magasin de vecteurs, **une fois**.
+
+    Qdrant en mode fichier refuse un second acces, y compris depuis le meme
+    processus — verifie : la seconde ouverture leve « already accessed ».
+    L'interface construisait une chaine par combinaison de cases cochees, et
+    chacune rouvrait le magasin : cocher « Generation » apres le premier
+    affichage butait donc sur le verrou. Le magasin est desormais ouvert ici et
+    partage par l'appelant entre toutes les variantes (defaut 33).
+    """
+    if not settings.qdrant_local:
+        return VectorStore.remote(settings.qdrant_url)
+    try:
+        return VectorStore.local(derived / "qdrant")
+    except RuntimeError as exc:
+        if "already accessed" in str(exc):
+            raise StoreBusy(
+                "L'index vectoriel est deja ouvert par un autre processus "
+                "(Qdrant en mode fichier n'accepte qu'un seul acces). "
+                "Fermer l'autre session, ou passer Qdrant en mode serveur "
+                "avec MAINTIDOC_QDRANT_LOCAL=false."
+            ) from exc
+        raise
+
+
+def _try_generation(
+    settings, corpus: CorpusStore, *, model: str | None = None, llm_check: bool = False
+) -> tuple[Any | None, str]:
     """Tente de monter la generation, et rend la raison de l'echec.
 
-    Importe tard : `maintidoc.agent` tire LangGraph et Ollama, que
-    l'extra `ui` n'installe pas. Une interface de recherche doit demarrer sur
-    une machine qui n'a pas de modele.
+    Importe tard : `maintidoc.generation` tire Ollama, que l'extra `ui`
+    n'installe pas. Une interface de recherche doit demarrer sur une machine
+    qui n'a pas de modele.
+
+    Defaut 32 : l'import visait `maintidoc.verification`, qui ne definit pas
+    `LlmGroundingChecker` — la classe vit dans `maintidoc.generation.grounding`,
+    la ou la ligne de commande l'importe. L'`ImportError` tombait dans la
+    branche prevue pour un extra non installe, et l'interface annoncait
+    « dependances absentes » sur un poste ou elles etaient toutes presentes.
+    La generation n'a donc **jamais** pu demarrer depuis l'interface, ni depuis
+    l'API qui monte sa chaine par cette fonction — et la raison affichee
+    renvoyait vers un probleme d'installation qui n'existait pas.
+
+    Le verificateur est lexical par defaut : c'est la configuration mesuree
+    qui certifie en 39 s avec un seul appel au modele. Le verificateur par
+    modele ajoute un appel, une vingtaine de secondes, et depasse le budget
+    de 60 s en ligne de commande.
     """
     try:
         from maintidoc.generation.answering import Answerer
         from maintidoc.generation.client import OllamaVlmClient
-        from maintidoc.verification import LlmGroundingChecker
+        from maintidoc.generation.grounding import (
+            LexicalGroundingChecker,
+            LlmGroundingChecker,
+        )
     except ImportError as exc:
         return None, f"dependances absentes ({exc.name}) : extra `agent` non installe"
 
-    client = OllamaVlmClient(settings.vlm_model, host=settings.ollama_host)
+    name = model or settings.vlm_model
+    client = OllamaVlmClient(name, host=settings.ollama_host)
     try:
         if not client.available():
-            return None, (
-                f"modele {settings.vlm_model} indisponible via Ollama "
-                f"({settings.ollama_host})"
-            )
+            return None, f"modele {name} indisponible via Ollama ({settings.ollama_host})"
     except Exception as exc:  # le serveur peut etre absent, pas seulement le modele
         return None, f"Ollama injoignable : {type(exc).__name__}: {exc}"
 
-    answerer = Answerer(
-        client,
-        checker=LlmGroundingChecker(client),
-        content=corpus.content,
-    )
-    return answerer, (
-        "modele joignable ; sur 4 Go de VRAM le 3B ne certifie pas ses propres "
-        "citations (defaut 11)"
-    )
+    checker = LlmGroundingChecker(client) if llm_check else LexicalGroundingChecker()
+    answerer = Answerer(client, checker=checker, content=corpus.content)
+    verification = "par le modele (+1 appel)" if llm_check else "lexicale"
+    return answerer, f"{name}, verification {verification}"
 
 
 def search(

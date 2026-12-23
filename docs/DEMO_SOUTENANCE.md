@@ -255,7 +255,7 @@ precisement pour ne pas degrader les reponses ordinaires.
 | [06_evaluation.md](preuves/06_evaluation.md) | 150 scenarios, Recall/nDCG/MRR, et **trois defauts de la mesure elle-meme** |
 | [09_chaine_complete.md](preuves/09_chaine_complete.md) | la chaine complete, et les defauts 17, 18, 19 |
 | [10_cahier_des_charges.md](preuves/10_cahier_des_charges.md) | le jeu du §10 **dans sa repartition**, et les 2 objectifs non tenus |
-| [FICHE_LIMITES.md](FICHE_LIMITES.md) | les 31 defauts, leur etat, et ce qu'il faudrait pour les lever |
+| [FICHE_LIMITES.md](FICHE_LIMITES.md) | les 34 defauts, leur etat, et ce qu'il faudrait pour les lever |
 
 Chiffres a avoir en tete :
 
@@ -267,7 +267,7 @@ Chiffres a avoir en tete :
 | Etancheite ACL | **1,000** (0 fuite sur 150) |
 | p95 de recherche | 232,6 ms (dense) · **1,9 ms** (lexical) |
 | Chaine complete | **33–43 s** / budget 60 s |
-| Tests | **472** (+ 5 d'interface sous `-m infra`) |
+| Tests | **488** (+ 5 d'interface sous `-m infra`, en mode fichier comme serveur) |
 
 **Si le jury ouvre le §10 sur la composition du jeu** — c'est la question a
 preparer, parce que la reponse honnete est « corrigee en phase 10 » :

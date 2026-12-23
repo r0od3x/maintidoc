@@ -22,8 +22,10 @@ from pathlib import Path
 
 import pytest
 
+from maintidoc.contracts.answer import AnswerV1, Citation
 from maintidoc.contracts.evidence import Evidence
 from maintidoc.contracts.principal import Principal
+from maintidoc.generation.answering import AnsweringResult
 from maintidoc.mcp_server.models import Equipment, Intervention, Ticket
 from maintidoc.mcp_server.service import CreatedTicket
 from maintidoc.security.injection import Finding
@@ -46,6 +48,12 @@ BOUND = {
     "intervention": Intervention,
     "ticket": Ticket,
     "created": CreatedTicket,
+    # Onglet Reponse. Absents de la table, et donc non verifies, alors meme
+    # que l'onglet lisait `.status` sur un `AnsweringResult` qui n'en a pas.
+    # La branche n'avait jamais tourne : la generation ne demarrait pas.
+    "resultat": AnsweringResult,
+    "reponse": AnswerV1,
+    "citation": Citation,
 }
 
 

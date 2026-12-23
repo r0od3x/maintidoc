@@ -504,6 +504,9 @@ arriere n'a jamais ete jouee. « Lance ici » n'est pas « deploye ».
 | 29 | `seed.py` choisissait le groupe d'un equipement par **position** (`acl_groups[-1]`) : retirer le parapluie a rendu tout le parc reserve au responsable, 22 tests rouges d'un coup | ✅ corrige — selection nommee, famille sauf reserve explicite | 5.4 |
 | 30 | l'ingestion **perd 26 elements OCR en silence** quand `--ocr` est omis : 326 elements au lieu de 352, sans un mot | ouvert — la commande exacte est desormais dans la conduite | 5.4 |
 | 31 | l'instrumentation des refutations enregistrait `"S"` : `detect_model` rend une **chaine**, et `prefer[0]` en prenait la premiere lettre — le champ pour lequel 35 minutes de campagne avaient ete relancees | ✅ corrige — garde qui execute `run_citations`, au lieu de construire le dictionnaire puis de l'affirmer | 5.4 |
+| 32 | la generation n'a **jamais** pu demarrer depuis l'interface ni l'API : `_try_generation` importait `LlmGroundingChecker` depuis `maintidoc.verification`, qui ne le definit pas, et l'`ImportError` s'affichait « extra `agent` non installe » sur un poste ou tout etait installe. C'est la cause premiere du defaut 27 | ✅ corrige — import de `maintidoc.generation.grounding`, garde qui echoue avec l'ancien import ; reponse `answered` obtenue **dans l'interface reelle** | 5.4 |
+| 33 | en mode fichier, chaque combinaison de cases rouvrait le magasin de vecteurs, que Qdrant refuse de rouvrir **meme depuis le meme processus** : cocher « Generation » apres le premier affichage butait sur le verrou. La meme cause avait ete attribuee a tort a `st.cache_resource` pour justifier que les tests d'interface exigent le serveur | ✅ corrige — magasin ouvert une fois et partage, une seule chaine en memoire ; les 5 tests d'interface passent **en mode fichier** | 5.4 |
+| 34 | le budget de preuves compte des **caracteres**, pas les ~1 073 jetons d'une image : avec une figure dans le dossier, le prompt fait 3 960 jetons sur 4 096 et la reponse est coupee a 136 (`done_reason=length`), deux fois sur deux. Une fenetre de 8 192 corrige mais passe de 37 s a 206 s | 🟡 **contourne** — 6 elements par defaut comme l'agent, et second essai sans l'image (legende conservee) ; le budget reste aveugle aux jetons d'image | 5.4 |
 
 Les defauts 17 a 20 ont ete trouves **en executant la chaine complete**, non en
 la relisant. Aucun n'aurait ete visible autrement : le 17 ne produisait aucune
@@ -535,7 +538,7 @@ ailleurs — la chaine complete rend `answered` en 33 a 39 s.
 | # | Livrable | Etat | Ou |
 |---|---|---|---|
 | 1 | Cadrage et architecture | ✅ objectifs, perimetre, diagrammes, flux, risques | [CADRAGE.md](CADRAGE.md) |
-| 2 | Depot documente | ✅ code, README, environnement reproductible, prompts, scripts, **472 tests** (+ 5 d'interface sous `-m infra`) | [README](../README.md) |
+| 2 | Depot documente | ✅ code, README, environnement reproductible, prompts, scripts, **488 tests** (+ 5 d'interface sous `-m infra`) | [README](../README.md) |
 | 3 | Prototype | 🟡 question + photo, reponse sourcee, MCP, ticket approuve — la photo herite du defaut 8 | [09](preuves/09_chaine_complete.md) |
 | 4 | Evaluation | 🟡 jeu de test, resultats ✅ ; la **comparaison avant/apres adaptation** est un resultat negatif argumente, pas une comparaison | [10](preuves/10_cahier_des_charges.md) |
 | 5 | Fiche de limites | ✅ ce document | — |
