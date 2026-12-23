@@ -168,16 +168,26 @@ def build_pipeline(
     lexical = Bm25Index.build(elements)
     readiness.lexical = True
 
-    try:
-        store = VectorStore.local(derived / "qdrant")
-    except RuntimeError as exc:
-        if "already accessed" in str(exc):
-            raise StoreBusy(
-                "L'index vectoriel est deja ouvert par un autre processus "
-                "(Qdrant en mode fichier n'accepte qu'un seul acces). Fermer "
-                "l'autre session, ou passer Qdrant en mode serveur."
-            ) from exc
-        raise
+    # `qdrant_local` existait depuis la phase 3 et n'etait lu nulle part : la
+    # composition Docker posait bien `MAINTIDOC_QDRANT_URL`, mais l'interface
+    # ouvrait quand meme le fichier local. Le serveur tournait donc a cote
+    # sans servir a personne, et le defaut 15 — un seul processus a la fois —
+    # restait entier dans le chemin applicatif.
+    if not settings.qdrant_local:
+        store = VectorStore.remote(settings.qdrant_url)
+        readiness.reasons["qdrant"] = f"serveur {settings.qdrant_url}"
+    else:
+        try:
+            store = VectorStore.local(derived / "qdrant")
+        except RuntimeError as exc:
+            if "already accessed" in str(exc):
+                raise StoreBusy(
+                    "L'index vectoriel est deja ouvert par un autre processus "
+                    "(Qdrant en mode fichier n'accepte qu'un seul acces). "
+                    "Fermer l'autre session, ou passer Qdrant en mode serveur "
+                    "avec MAINTIDOC_QDRANT_LOCAL=false."
+                ) from exc
+            raise
     retriever = Retriever(
         store,
         text_embedder=text_embedder,

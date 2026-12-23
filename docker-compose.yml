@@ -69,9 +69,18 @@ services:
     ports: ["8501:8501"]
     environment:
       MAINTIDOC_QDRANT_URL: http://qdrant:6333
+      # Sans ce drapeau l'interface ouvre l'index **fichier** monte depuis
+      # l'hote et ignore le serveur ci-dessus : c'est ce qui laissait le
+      # defaut 15 entier dans la composition.
+      MAINTIDOC_QDRANT_LOCAL: "false"
       MAINTIDOC_POSTGRES_DSN: postgresql://maintidoc:${POSTGRES_PASSWORD:?}@postgres:5432/maintidoc
       MAINTIDOC_S3_ENDPOINT: http://seaweedfs:8333
-      MAINTIDOC_OLLAMA_HOST: ${MAINTIDOC_OLLAMA_HOST:-http://host.docker.internal:11434}
+      # Variable distincte, et c'est deliberе. `MAINTIDOC_OLLAMA_HOST` vaut
+      # `http://127.0.0.1:11434` dans le `.env`, ce qui est juste sur l'hote
+      # et faux dans un conteneur, ou 127.0.0.1 designe le conteneur
+      # lui-meme. Compose heritait de cette valeur et la generation tombait
+      # sur « Connection refused » — trouve en lancant la demonstration.
+      MAINTIDOC_OLLAMA_HOST: ${MAINTIDOC_OLLAMA_HOST_DOCKER:-http://host.docker.internal:11434}
       MAINTIDOC_JWT_SECRET: ${MAINTIDOC_JWT_SECRET:?definir MAINTIDOC_JWT_SECRET (32 octets minimum)}
       HF_HOME: /cache/hf
     volumes:
