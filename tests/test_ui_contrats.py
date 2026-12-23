@@ -24,6 +24,8 @@ import pytest
 
 from maintidoc.contracts.evidence import Evidence
 from maintidoc.contracts.principal import Principal
+from maintidoc.mcp_server.models import Equipment, Intervention, Ticket
+from maintidoc.mcp_server.service import CreatedTicket
 from maintidoc.security.injection import Finding
 
 APP = Path(__file__).resolve().parents[1] / "src" / "maintidoc" / "ui" / "app.py"
@@ -36,6 +38,14 @@ BOUND = {
     "suspicion": Finding,
     "finding": Finding,
     "item": Evidence,
+    # Onglet Maintenance (MCP), points 3 et 4 du §14. Ajoutes apres que la
+    # garde a relevé `item.technician` : `Intervention` porte `outcome`, pas
+    # de technicien, et l'onglet aurait leve AttributeError au premier
+    # affichage d'un historique.
+    "fiche": Equipment,
+    "intervention": Intervention,
+    "ticket": Ticket,
+    "created": CreatedTicket,
 }
 
 

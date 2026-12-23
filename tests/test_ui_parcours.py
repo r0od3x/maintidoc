@@ -99,7 +99,12 @@ def test_the_whole_page_renders_for_a_verified_identity():
     at = _app()
     page = _search(at, "tech-san")
 
-    assert len(at.tabs) == 4, f"onglets rendus : {len(at.tabs)}"
+    # Cinq depuis l'ajout de « Maintenance (MCP) » : les points 3 et 4 du §14
+    # vivaient en ligne de commande et dans l'API, pas dans l'interface.
+    libelles = [tab.label for tab in at.tabs]
+    assert libelles == [
+        "Preuves", "Reponse", "Maintenance (MCP)", "Securite", "Mesures"
+    ], f"onglets rendus : {libelles}"
     assert "tech-san" in page, "l'identite resolue n'apparait pas"
     refs = _references(page)
     assert refs, "aucune reference de preuve rendue"
@@ -151,3 +156,77 @@ def test_an_empty_token_is_refused_without_crashing():
     assert not at.exception, at.exception[0].message
     assert at.error, "un jeton vide devrait produire un message d'erreur"
     assert "identite" in at.error[0].value.lower()
+
+
+def test_the_maintenance_tab_shows_history_and_creates_only_on_approval():
+    """Points 3 et 4 du §14, dans l'interface et non plus seulement en CLI.
+
+    Le parcours entier : le parc visible, l'historique MCP, puis l'approbation
+    en deux temps. Le ticket ne doit exister qu'apres le second clic — un
+    bouton unique ne demontrerait aucune validation humaine.
+    """
+    from pathlib import Path
+
+    from maintidoc.mcp_server.repository import MaintenanceRepository
+
+    depot = MaintenanceRepository(Path("corpus/derived/maintenance.sqlite3"))
+    equipement = "SAN-RACK-240"
+    avant = len(depot.open_tickets(equipement))
+
+    at = _app()
+    _search(at, "chef-maint")
+
+    # Le menu deroulant du parc visible, pre-selectionne par la detection.
+    choix = [s for s in at.selectbox if equipement in str(s.options)]
+    assert choix, f"aucun menu de parc ; menus : {[s.options for s in at.selectbox]}"
+    assert choix[0].value == equipement, (
+        f"la detection n'a pas pre-selectionne l'equipement : {choix[0].value}"
+    )
+
+    page = " ".join(m.value for m in at.markdown)
+    assert "Historique d'intervention" in page or at.dataframe, (
+        "l'historique MCP n'est pas rendu"
+    )
+
+    # 1. Preparer l'approbation, puis 2. creer. Les boutons de l'onglet
+    # viennent apres celui de la recherche.
+    preparer = [b for b in at.button if b.label.startswith("1.")]
+    creer = [b for b in at.button if b.label.startswith("2.")]
+    assert preparer and creer, [b.label for b in at.button]
+
+    # Le second bouton est **desactive** tant qu'aucune approbation n'existe.
+    # Garantie plus forte que « cliquable puis refuse » : AppTest refuse meme
+    # de le cliquer, exactement comme un navigateur.
+    assert creer[0].disabled, (
+        "le bouton de creation est actif sans approbation prealable"
+    )
+    assert len(depot.open_tickets(equipement)) == avant
+
+    preparer = [b for b in at.button if b.label.startswith("1.")]
+    preparer[0].click()
+    at.run()
+    assert not at.exception, at.exception[0].message
+
+    creer = [b for b in at.button if b.label.startswith("2.")]
+    creer[0].click()
+    at.run()
+    assert not at.exception, at.exception[0].message
+    assert len(depot.open_tickets(equipement)) == avant + 1, (
+        "l'approbation accordee, le ticket n'a pas ete cree"
+    )
+
+
+def test_the_maintenance_tab_refuses_equipment_outside_the_identity():
+    """Le cloisonnement, vu depuis l'interface en mode jeton.
+
+    `tech-nrj` ne doit pas lire dans un menu deroulant l'existence des baies
+    SAN : un refus qui renseigne sur l'existence n'est pas un refus.
+    """
+    at = _app()
+    _search(at, "tech-nrj")
+
+    for menu in at.selectbox:
+        options = [str(o) for o in (menu.options or [])]
+        assert not any(o.startswith("SAN-") for o in options), (
+            f"le parc SAN est visible a tech-nrj : {options}"
+        )

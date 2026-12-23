@@ -123,17 +123,229 @@ def _principal_from_sidebar() -> tuple[Principal | None, str, bool]:
     return principal, "Identite DECLAREE, non verifiee.", False
 
 
+def _maintenance_tab(principal: Principal, question: str) -> None:
+    """Points 3 et 4 du §14 : historique MCP, puis ticket approuve puis cree.
+
+    Les deux points existaient en ligne de commande et dans l'API, et nulle
+    part dans l'interface : la conduite de soutenance demandait de quitter
+    l'ecran au milieu de la demonstration. L'approbation reste en **deux
+    temps** et en deux appels distincts, comme ailleurs — preparer le jeton,
+    puis creer contre ce jeton — parce que c'est la garantie elle-meme : un
+    seul bouton « creer » ne demontrerait aucune validation humaine.
+
+    L'equipement est pre-rempli depuis la detection de la question, mais reste
+    modifiable : la detection abregee (defaut 20) rend `SAN-R240`, qui est
+    bien l'identifiant du depot, et le jury doit pouvoir en essayer un autre —
+    y compris un interdit, qui doit etre refuse.
+    """
+    from maintidoc.contracts.tickets import TicketDraft
+    from maintidoc.mcp_server.approvals import ApprovalError
+    from maintidoc.mcp_server.service import AccessRefused, ToolError
+    from maintidoc.retrieval.equipment import detect_model
+    from maintidoc.ui.pipeline import build_service
+
+    try:
+        service = build_service(get_settings(), DERIVED)
+    except (ValueError, OSError) as exc:
+        st.error(f"Depot de maintenance indisponible : {exc}")
+        return
+
+    # Le parc visible, pas le parc entier : un technicien energie ne doit pas
+    # lire dans un menu deroulant l'existence des baies SAN.
+    parc = service.visible_equipment(user_id=principal.user_id)
+    if not parc:
+        st.info(
+            "Aucun equipement accessible a cette identite dans le depot de "
+            "maintenance. Le refus est le resultat attendu, pas une panne."
+        )
+        return
+
+    # Les identifiants du depot ne sont pas les codes documentaires :
+    # `SAN-RACK-240` cote maintenance, `SAN-R240` cote corpus. Les deriver
+    # l'un de l'autre par decoupage s'est deja revele faux — `preferred_documents`
+    # est une **chaine**, et `[0]` en prenait la premiere lettre, ce qui
+    # pre-remplissait « S ». La detection est donc refaite sur les
+    # identifiants eux-memes, avec la meme fonction qu'ailleurs : elle sait
+    # rapprocher « SAN-RACK 240 » de `SAN-RACK-240` (defaut 20).
+    identifiants = [fiche.equipment_id for fiche in parc]
+    detecte = detect_model(question, identifiants)
+    equipment = st.selectbox(
+        "Equipement",
+        identifiants,
+        index=identifiants.index(detecte) if detecte in identifiants else 0,
+        format_func=lambda ref: next(
+            (f"{fiche.label} ({ref})" for fiche in parc if fiche.equipment_id == ref),
+            ref,
+        ),
+        help="Parc visible a cette identite, pre-selectionne par la detection.",
+    )
+
+    st.subheader("Historique d'intervention")
+    try:
+        history = service.get_equipment_history(
+            user_id=principal.user_id, equipment_id=equipment
+        )
+        tickets = service.get_open_tickets(
+            user_id=principal.user_id, equipment_id=equipment
+        )
+    except AccessRefused as exc:
+        # Le refus est le resultat, pas une panne : il demontre le point 6.
+        st.error(f"Acces refuse : {exc}")
+        st.caption(
+            "Meme message que l'equipement soit inconnu ou interdit : "
+            "un refus ne doit pas renseigner sur l'existence."
+        )
+        return
+    except ToolError as exc:
+        st.error(f"Outil en erreur : {exc}")
+        return
+
+    if history:
+        st.dataframe(
+            [
+                {
+                    "date": intervention.performed_at,
+                    "nature": intervention.summary,
+                    # `outcome`, pas `technician` : le contrat `Intervention`
+                    # ne porte pas de technicien, et la garde de contrats l'a
+                    # relevee avant qu'un clic ne le fasse. Quatrieme nom
+                    # plausible jamais confronte au contrat.
+                    "resultat": intervention.outcome,
+                }
+                for intervention in history
+            ],
+            width="stretch",
+        )
+    else:
+        st.info("Aucune intervention enregistree.")
+
+    st.subheader(f"Tickets ouverts ({len(tickets)})")
+    for ticket in tickets:
+        st.write(f"`{ticket.ticket_id}` — {ticket.title} ({ticket.status})")
+
+    st.subheader("Preparer un ticket")
+    st.caption(
+        "Deux temps, deux appels : le jeton d'approbation est a usage unique "
+        "et lie au contenu exact ci-dessous. Modifier le texte apres "
+        "approbation invalide le jeton."
+    )
+    title = st.text_input("Intitule", value=f"Controle a programmer sur {equipment}")
+    description = st.text_area(
+        "Description",
+        value="Constat issu de la consultation documentaire. "
+        "Aucune manipulation effectuee.",
+    )
+
+    try:
+        draft = TicketDraft(
+            equipment_id=equipment, title=title, description=description
+        )
+    except Exception as exc:  # noqa: BLE001 - validation Pydantic, affichee telle quelle
+        st.warning(f"Brouillon incomplet : {exc}")
+        return
+
+    cle = f"approbation::{draft.content_hash()}"
+    gauche, droite = st.columns(2)
+
+    with gauche:
+        if st.button("1. Preparer l'approbation"):
+            try:
+                st.session_state[cle] = service.prepare_approval(
+                    user_id=principal.user_id, draft=draft
+                )
+            except AccessRefused as exc:
+                st.error(f"Acces refuse : {exc}")
+
+    jeton = st.session_state.get(cle)
+    if jeton is not None:
+        st.success("Approbation en attente pour ce contenu exact.")
+
+    with droite:
+        if st.button("2. Approuver et creer", type="primary", disabled=jeton is None):
+            try:
+                created = service.create_ticket(
+                    user_id=principal.user_id, draft=draft, approval=jeton
+                )
+            except AccessRefused as exc:
+                st.error(f"Acces refuse : {exc}")
+            except (ToolError, ApprovalError) as exc:
+                # `ApprovalError` n'herite pas de `ToolError` : ce sont deux
+                # familles soeurs, et `server.py` les attrape deja ensemble.
+                # Ne retenir que `ToolError` ici aurait fait remonter une
+                # trace brute sur le cas que la demonstration doit montrer —
+                # un jeton rejoue ou expire. C'est l'ecart exact du defaut 24,
+                # a un autre endroit.
+                st.error(f"Creation refusee : {exc}")
+            else:
+                # Le jeton est a usage unique : le retirer de la session evite
+                # qu'un second clic presente un rejeu comme un echec obscur.
+                st.session_state.pop(cle, None)
+                st.success(f"Ticket cree : `{created.ticket.ticket_id}`")
+                st.caption(
+                    "Un second clic sur le meme brouillon demanderait une "
+                    "nouvelle approbation : le jeton ne se rejoue pas."
+                )
+
+
+def _effectuer_recherche(pipeline, question, principal, verified, photo, top_k, ready):
+    """Fait la recherche une fois et rend de quoi la reafficher sans la refaire.
+
+    Le dossier de preuves est conserve dans la session : un reexamen du script
+    ne doit pas relancer une chaine qui coute entre 2 ms et 43 s, ni faire
+    disparaitre ce qui est deja a l'ecran.
+    """
+    configure_audit()
+    audit = AuditLog()
+    audit.write(
+        AuditEvent.IDENTITY_VERIFIED if verified else AuditEvent.IDENTITY_SELF_ASSERTED,
+        user_id=principal.user_id,
+        groups=sorted(principal.groups),
+    )
+
+    image_bytes = photo.getvalue() if photo is not None else None
+    if image_bytes is not None and not ready.visual:
+        st.warning(
+            "Photo fournie, mais la branche visuelle est desactivee : "
+            "l'image est ignoree. L'activer dans le panneau de gauche."
+        )
+
+    started = time.perf_counter()
+    try:
+        result = search(pipeline, question, principal, image=image_bytes, top_k=top_k)
+    except AccessDenied as exc:
+        audit.access_denied(user_id=principal.user_id, reason=str(exc))
+        return {
+            "user_id": principal.user_id, "result": None,
+            "erreur": f"Acces refuse : {exc}", "elapsed": 0.0,
+            "suspicion": inspect(question, channel=Channel.USER_QUESTION),
+            "question": question,
+        }
+    return {
+        "user_id": principal.user_id,
+        "result": result,
+        "erreur": "",
+        "elapsed": (time.perf_counter() - started) * 1000,
+        "suspicion": inspect(question, channel=Channel.USER_QUESTION),
+        "question": question,
+    }
+
+
 def main() -> None:
     st.title("MaintiDoc — assistant documentaire de maintenance")
 
     st.sidebar.header("Configuration")
     dense = st.sidebar.checkbox("Branche dense (BGE-M3)", value=True)
-    visual = st.sidebar.checkbox("Branche visuelle (CLIP)", value=False,
-                                 help="Defaut 8 : au niveau du hasard.")
+    visual = st.sidebar.checkbox(
+        "Branche visuelle (CLIP)", value=False,
+        help="Defaut 8 : CLIP confond les schemas. Ameliore le rappel, degrade "
+             "le classement, et coute 87x en latence.",
+    )
     rerank = st.sidebar.checkbox("Reordonnanceur", value=False,
                                  help="Defaut 9 : 43,9 s/requete, nuit a la precision.")
-    generation = st.sidebar.checkbox("Generation (Ollama)", value=False,
-                                     help="Defaut 11 : le 3B ne certifie pas.")
+    generation = st.sidebar.checkbox(
+        "Generation (Ollama)", value=False,
+        help="Demande le 7B et Docker quitte (defaut 21). Le 3B ne certifie pas.",
+    )
 
     principal, identity_msg, verified = _principal_from_sidebar()
     if verified:
@@ -163,11 +375,22 @@ def main() -> None:
             st.write(f"{icon} **{label}** — {reason or 'disponible'}")
         if ready.mode != MODE_COMPLET:
             st.info(
-                "La generation est hors service sur cette machine (4 Go de VRAM). "
-                "La recherche, elle, est mesuree : succes@10 de 1,000 sur 135 "
-                "scenarios, p95 a 313 ms. L'interface rend donc les preuves "
-                "sourcees sans les resumer."
+                "Generation inactive : l'interface rend les preuves sourcees "
+                "sans les resumer. Ce n'est plus une impossibilite materielle "
+                "— l'enonce du defaut 11 s'est revele faux — mais une "
+                "condition : le 7B certifie, Docker Desktop quitte "
+                "(defaut 21), sans la branche dense."
             )
+
+    # Une divergence n'est pas une degradation parmi d'autres : la fusion
+    # melangerait deux etats du corpus et une citation pourrait renvoyer a une
+    # page disparue. Elle sort donc du panneau replie (defaut 7).
+    if not ready.divergence.coherent:
+        st.warning(f"⚠ {ready.divergence.motif()}")
+        st.caption(
+            "Reindexer avant de demontrer : `uv run python -m maintidoc.retrieval index`. "
+            "Les deux branches ne decrivent pas le meme corpus."
+        )
 
     question = st.text_input(
         "Question", placeholder="Que signifie le voyant orange fixe sur le SAN-LAB 2000 ?"
@@ -178,43 +401,45 @@ def main() -> None:
     )
     top_k = st.slider("Elements de preuve", 3, 20, 8)
 
-    if not st.button("Chercher", type="primary"):
+    # Streamlit rejoue le script entier a **chaque** interaction, et
+    # `st.button` ne rend `True` que sur le passage qui suit le clic. Une
+    # recherche non conservee disparaissait donc des qu'on touchait quoi que
+    # ce soit d'autre : le premier bouton de l'onglet Maintenance effacait la
+    # page qui le portait, et les points 3 et 4 du §14 etaient injouables en
+    # pratique. Trouve par `AppTest`, pas par relecture — le second clic ne
+    # trouvait plus aucun bouton a cliquer.
+    CLE_RECHERCHE = "recherche"
+    if st.button("Chercher", type="primary"):
+        if not question.strip():
+            st.warning("Poser une question.")
+            return
+        if principal is None:
+            st.error("Aucune identite exploitable : voir le panneau de gauche.")
+            return
+        st.session_state[CLE_RECHERCHE] = _effectuer_recherche(
+            pipeline, question, principal, verified, photo, top_k, ready
+        )
+
+    memoire = st.session_state.get(CLE_RECHERCHE)
+    if memoire is None:
         return
-    if not question.strip():
-        st.warning("Poser une question.")
+    if principal is None or memoire["user_id"] != principal.user_id:
+        # L'identite a change depuis la recherche : garder a l'ecran des
+        # preuves obtenues sous une autre habilitation serait exactement le
+        # genre de confusion que le cloisonnement doit empecher.
+        st.session_state.pop(CLE_RECHERCHE, None)
+        st.info("Identite modifiee : relancer la recherche.")
         return
-    if principal is None:
-        st.error("Aucune identite exploitable : voir le panneau de gauche.")
+    result = memoire["result"]
+    elapsed = memoire["elapsed"]
+    suspicion = memoire["suspicion"]
+    if result is None:
+        st.error(memoire["erreur"])
         return
 
-    configure_audit()
-    audit = AuditLog()
-    audit.write(
-        AuditEvent.IDENTITY_VERIFIED if verified else AuditEvent.IDENTITY_SELF_ASSERTED,
-        user_id=principal.user_id,
-        groups=sorted(principal.groups),
+    tabs = st.tabs(
+        ["Preuves", "Reponse", "Maintenance (MCP)", "Securite", "Mesures"]
     )
-
-    suspicion = inspect(question, channel=Channel.USER_QUESTION)
-    image_bytes = photo.getvalue() if photo is not None else None
-    if image_bytes is not None and not ready.visual:
-        st.warning(
-            "Photo fournie, mais la branche visuelle est desactivee : "
-            "l'image est ignoree. L'activer dans le panneau de gauche."
-        )
-
-    started = time.perf_counter()
-    try:
-        result = search(
-            pipeline, question, principal, image=image_bytes, top_k=top_k
-        )
-    except AccessDenied as exc:
-        audit.access_denied(user_id=principal.user_id, reason=str(exc))
-        st.error(f"Acces refuse : {exc}")
-        return
-    elapsed = (time.perf_counter() - started) * 1000
-
-    tabs = st.tabs(["Preuves", "Reponse", "Securite", "Mesures"])
 
     with tabs[0]:
         st.caption(f"{len(result.bundle.items)} elements · {elapsed:.0f} ms")
@@ -237,10 +462,11 @@ def main() -> None:
     with tabs[1]:
         if not ready.generation or pipeline.answerer is None:
             st.info(
-                "Generation indisponible : les preuves ci-contre sont rendues "
-                "telles quelles, avec leurs references. C'est la conduite "
-                "honnete face au defaut 11 — un resume non certifie serait pire "
-                "qu'une absence de resume."
+                "Generation indisponible dans cette session : les preuves "
+                "ci-contre sont rendues telles quelles, avec leurs references. "
+                "Un resume non certifie serait pire qu'une absence de resume. "
+                "Pour l'activer : Docker quitte, `MAINTIDOC_VLM_MODEL=qwen2.5vl:7b`, "
+                "branche dense coupee."
             )
         else:
             with st.spinner("Generation..."):
@@ -253,6 +479,9 @@ def main() -> None:
                 st.warning(note)
 
     with tabs[2]:
+        _maintenance_tab(principal, question)
+
+    with tabs[3]:
         st.subheader("Identite")
         st.write(f"`{principal.user_id}` — groupes : {sorted(principal.groups)}")
         if verified:
@@ -272,7 +501,7 @@ def main() -> None:
         else:
             st.success("Aucun motif d'injection dans les preuves retenues.")
 
-    with tabs[3]:
+    with tabs[4]:
         trace = result.trace
         st.write(f"**Branches** : {trace.branch_counts}")
         st.write(f"**Fusionnes** : {trace.fused_count}")

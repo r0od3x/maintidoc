@@ -117,6 +117,25 @@ class MaintenanceRepository:
         ).fetchone()
         return Equipment(**dict(row)) if row else None
 
+    def all_equipment(self) -> list[Equipment]:
+        """Tout le parc, sans filtrage.
+
+        Volontairement non filtre : le controle d'acces est au service, pas au
+        depot, et c'est le service qui decide ce qu'un appelant a le droit de
+        **savoir exister**. Appeler cette methode directement depuis une vue
+        divulguerait le parc entier.
+        """
+        rows = self.connection.execute(
+            "SELECT equipment_id, label, family, acl_group FROM equipment "
+            "ORDER BY equipment_id"
+        ).fetchall()
+        return [
+            Equipment(
+                equipment_id=row[0], label=row[1], family=row[2], acl_group=row[3]
+            )
+            for row in rows
+        ]
+
     def grant(self, user_id: str, groups: Iterable[str]) -> None:
         self.connection.executemany(
             "INSERT OR IGNORE INTO users VALUES (?, ?)",

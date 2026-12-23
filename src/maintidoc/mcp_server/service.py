@@ -108,6 +108,25 @@ class MaintenanceService:
         self._authorise("get_open_tickets", user_id, equipment_id)
         return self.repository.open_tickets(equipment_id)
 
+    def visible_equipment(self, *, user_id: str) -> list:
+        """Le parc que cet appelant a le droit de savoir exister.
+
+        Le filtrage est ici et non au depot parce que c'est une decision
+        d'habilitation. Un refus porte volontairement le meme message qu'un
+        equipement inexistant (`_authorise`) : presenter a l'ecran la liste
+        complete du parc annulerait cette precaution, puisqu'un technicien
+        energie y lirait l'existence des baies SAN.
+
+        Lecture seule et sans effet de bord : pas de ligne d'audit par
+        equipement, sinon consulter un menu deroulant remplirait le journal.
+        """
+        groups = self.repository.groups_of(user_id)
+        return [
+            equipment
+            for equipment in self.repository.all_equipment()
+            if equipment.acl_group in groups
+        ]
+
     # --- the sensitive action ---------------------------------------------
 
     def create_ticket(
