@@ -175,6 +175,38 @@ class SentenceTransformerEmbedder:
         return getattr(self, "_model", None) is None
 
 
+def _pad_to_square(image):
+    """Complete l'image en carre, sur fond blanc, avant l'encodage (defaut 8).
+
+    Le pretraitement de `clip-ViT-B-32` redimensionne le **petit** cote a 224
+    puis recadre au centre. Les figures de ce corpus sont des bandeaux larges :
+    rapport largeur/hauteur median 3,17, maximum 11,47. Mesure sur les 64
+    figures extraites, sans charger le modele — redimensionnement et recadrage
+    reproduits a la main : **31,3 % de la surface seulement** survit au
+    recadrage, et sur la figure la plus large il n'en reste qu'un neuvieme,
+    pris au milieu.
+
+    Completer en carre met la figure entiere dans le champ. Ce n'est pas tout
+    le defaut 8 : la meme mesure montre que les recadrages restent distincts au
+    niveau des pixels — correlation moyenne 0,157 — alors que CLIP, lui, les
+    confond. L'effondrement est donc **semantique** autant que geometrique, et
+    completer ne corrige que la part geometrique. Le gain attendu porte sur le
+    rappel, pas sur la discrimination fine entre deux schemas voisins.
+
+    Le fond est blanc parce que c'est celui des figures : une bande noire
+    ajouterait un contraste que le document ne contient pas.
+    """
+    from PIL import Image
+
+    width, height = image.size
+    if width == height:
+        return image
+    cote = max(width, height)
+    fond = Image.new("RGB", (cote, cote), (255, 255, 255))
+    fond.paste(image, ((cote - width) // 2, (cote - height) // 2))
+    return fond
+
+
 class MultilingualClipEncoder:
     """CLIP image tower plus a multilingual text tower aligned to it.
 
@@ -217,7 +249,7 @@ class MultilingualClipEncoder:
         try:
             for payload in images:
                 with Image.open(io.BytesIO(payload)) as handle:
-                    opened.append(handle.convert("RGB").copy())
+                    opened.append(_pad_to_square(handle.convert("RGB")))
             return _normalise(
                 self._images.encode(
                     opened, normalize_embeddings=True, show_progress_bar=False
