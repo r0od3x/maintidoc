@@ -83,7 +83,7 @@ le système livré **diffère** des diagrammes de cadrage initiaux, et pourquoi.
 
 ```bash
 uv sync --group dev          # environnement reproductible (uv.lock)
-uv run pytest -q             # 471 tests hors modèles et infra, ~40 s
+uv run pytest -q             # 472 tests hors modèles et infra, ~40 s
 uv run ruff check .
 cp .env.example .env         # puis renseigner les valeurs locales
 ```

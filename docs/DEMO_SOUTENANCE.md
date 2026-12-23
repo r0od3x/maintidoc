@@ -267,7 +267,7 @@ Chiffres a avoir en tete :
 | Etancheite ACL | **1,000** (0 fuite sur 150) |
 | p95 de recherche | 232,6 ms (dense) · **1,9 ms** (lexical) |
 | Chaine complete | **33–43 s** / budget 60 s |
-| Tests | **471** (+ 5 d'interface sous `-m infra`) |
+| Tests | **472** (+ 5 d'interface sous `-m infra`) |
 
 **Si le jury ouvre le §10 sur la composition du jeu** — c'est la question a
 preparer, parce que la reponse honnete est « corrigee en phase 10 » :
