@@ -312,3 +312,30 @@ def test_the_openapi_schema_is_generated(client):
     schema = client.get("/openapi.json").json()
     assert "/questions" in schema["paths"]
     assert "/recherche" in schema["paths"]
+
+
+def test_the_question_route_refuses_instead_of_accepting_a_doomed_job():
+    """202 puis AttributeError : une promesse acceptee puis rompue.
+
+    `POST /questions` soumettait le travail sans verifier qu'un modele de
+    generation soit charge. Le graphe appelait alors `answerer.answer(...)`
+    sur `None`, et le client recevait 202, une adresse a interroger, puis
+    « AttributeError: 'NoneType' object has no attribute 'answer' » — dans la
+    configuration **par defaut**, generation desactivee. Constate sur l'API
+    reelle, pas en test : travail `dfda40558fee`, etat `echoue`.
+
+    `resume_chain` portait deja la bonne forme — `| None` et un 501 — ce qui
+    rendait l'ecart d'autant plus visible une fois cherche.
+    """
+    from fastapi.testclient import TestClient
+
+    client = TestClient(create_app(_services(run_chain=None)))
+    reponse = client.post(
+        "/questions",
+        json={"question": "Que signifie le voyant orange ?"},
+        headers={"Authorization": f"Bearer jeton-{TECH_SAN}"},
+    )
+    assert reponse.status_code == 501, reponse.text
+    assert "recherche" in reponse.json()["detail"], (
+        "le refus doit nommer la route qui, elle, fonctionne"
+    )

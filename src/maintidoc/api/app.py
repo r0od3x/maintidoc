@@ -59,7 +59,13 @@ class Services:
     issuer: Any
     directory: Any
     search: Callable[[str, Principal, int], Any]
-    run_chain: Callable[[str, Principal, str | None, bool, str], dict]
+    #: `None` quand aucun modele de generation n'est charge. La route rend
+    #: alors 501, comme `/historique` sans MCP, au lieu d'accepter un travail
+    #: qui echouera : la file renvoyait 202 puis
+    #: « AttributeError: 'NoneType' object has no attribute 'answer' »,
+    #: c'est-a-dire une promesse acceptee puis rompue en silence, dans la
+    #: configuration **par defaut** (generation desactivee).
+    run_chain: Callable[[str, Principal, str | None, bool, str], dict] | None
     resume_chain: Callable[[str, bool, str], dict] | None = None
     pending: Callable[[str], dict | None] | None = None
     history: Callable[[str, str], list] | None = None
@@ -158,6 +164,13 @@ def create_app(services: Services) -> FastAPI:
         33 a 110 s sur cette machine — bloquer la requete jusqu'au bout
         serait tenir une promesse qu'aucun mandataire ne laisse tenir.
         """
+        if services.run_chain is None:
+            raise HTTPException(
+                status.HTTP_501_NOT_IMPLEMENTED,
+                "Generation indisponible : la chaine complete demande un "
+                "modele charge. Utiliser POST /recherche, qui rend les "
+                "preuves sourcees sans resume.",
+            )
         job = queue.submit(
             body.question,
             who.user_id,

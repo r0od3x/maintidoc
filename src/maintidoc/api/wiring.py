@@ -87,7 +87,7 @@ def build_api(
         issuer=TokenIssuer(secret),
         directory=directory,
         search=lambda q, who, k: search(pipeline, q, who, top_k=k),
-        run_chain=run_chain,
+        run_chain=run_chain if pipeline.answerer is not None else None,
         resume_chain=resume_chain,
         pending=lambda thread: graph.pending_approval(thread_id=thread),
         history=lambda user_id, equipment_id: [
