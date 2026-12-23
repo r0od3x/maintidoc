@@ -285,6 +285,37 @@ gabarit et non le domaine. **Resultat negatif documente**, pas lacune.
 Le point le plus important de la phase 5 reste acquis : **le controle d'acces
 est correct des deux cotes** (MCP et recherche), avec etancheite 1,000 mesuree.
 
+### Ce que le parapluie coute en demonstration (defaut 14, mesure)
+
+L'etancheite 1,000 est mesuree sur des appelants **sans** le groupe parapluie :
+les scenarios de fuite utilisent `FAMILY_ONLY`, qui retire `maintenance`
+(`evaluation/scenarios.py`). Le chiffre est donc exact, et il ne dit rien du
+cas ou l'appelant porte le parapluie.
+
+Meme question, « Que signifie le voyant orange fixe sur le SAN-LAB 2000 ? »,
+deux facons de fournir l'identite :
+
+| Chemin | Groupes effectifs | Documents SAN visibles |
+|---|---|---|
+| Ligne de commande, `--groups maintenance_energie` | `maintenance_energie` | **0** |
+| Interface, jeton `tech-nrj` (groupes lus dans l'annuaire) | `maintenance`, `maintenance_energie` | **5** |
+
+Le deroule du §6 ci-dessous passe par la ligne de commande et tient. **Le meme
+point refait a l'interface en mode jeton echoue**, parce que l'annuaire accorde
+le parapluie a tout technicien. Ce n'est pas une regression du filtre : le
+filtre applique correctement une liste d'acces trop permissive.
+
+Pour montrer le cloisonnement **en mode jeton**, il faut un equipement dont les
+documents n'accordent pas le parapluie. Les huit documents `SAN-R240-*` et
+`UPS-R1500-*` sont dans ce cas (`maintenance_san` ou `maintenance_energie`, plus
+`responsable_maintenance`). Mesure sur « Que signifie le voyant orange fixe sur
+le SAN-RACK 240 ? » : `SAN-R240-NOTE` est visible pour `tech-san` et
+`chef-maint`, **absent pour `tech-nrj`**.
+
+La correction de fond n'est pas dans le code : il faut retirer `maintenance` des
+listes d'acces du corpus, ce qui est un choix de jeu de donnees, pas un
+correctif. Elle n'est pas faite.
+
 ---
 
 ## 6. Limites de deploiement
@@ -326,7 +357,7 @@ arriere n'a jamais ete jouee. « Lance ici » n'est pas « deploye ».
 | 11 | ~~le 3B ne certifie pas, le 7B ne se charge pas~~ | ✅ **enonce faux** : le 7B certifie sans la branche dense | [09](preuves/09_chaine_complete.md) §5 |
 | 12 | les erreurs MCP renvoient `isError: false` | ✅ corrige | 5 |
 | 13 | rappel sensible a la formulation | 🟡 **mecanisme identifie et ecart divise par deux** : « signifie » n'existe que dans les 10 notes techniques | [09](preuves/09_chaine_complete.md) §8 |
-| 14 | `maintenance` est un groupe parapluie | ouvert, par conception du corpus | 5 |
+| 14 | `maintenance` est un groupe parapluie | ouvert, par conception du corpus — **mesure** : 0 fuite en ligne de commande, **5 en mode jeton** | 5 |
 | 15 | index local limite a un seul processus | ✅ **leve** — virtualisation activee, Qdrant en mode serveur dans la composition | 6 |
 | 16 | fichier d'echange insuffisant | ouvert — **bloque par le controleur Intel RST**, voir 2.3 | 2.3 |
 | 17 | le tri de preference ne triait rien (`getattr` avec repli) | ✅ corrige | [09](preuves/09_chaine_complete.md) §2 |

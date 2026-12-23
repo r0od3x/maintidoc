@@ -132,6 +132,21 @@ MAINTIDOC_VLM_MODEL=qwen2.5vl:7b uv run python -m maintidoc.agent ask \
 
 Montrer les sources : **que** des `UPS-*` et `OND-*`. Zero fuite SAN.
 
+> **Ne pas refaire ce point a l'interface en mode jeton.** La commande
+> ci-dessus passe `maintenance_energie` seul ; l'annuaire, lui, accorde a
+> `tech-nrj` le parapluie `maintenance` **en plus**, et la meme question fait
+> alors remonter **5 documents SAN**. Le filtre n'a pas change : la liste
+> d'acces du corpus est trop permissive (defaut 14).
+>
+> Si le jury demande a le voir dans l'interface avec un vrai jeton, utiliser un
+> equipement dont les documents n'accordent pas le parapluie :
+>
+> > Que signifie le voyant orange fixe sur le **SAN-RACK 240** ?
+>
+> `SAN-R240-NOTE` remonte pour `tech-san`, **pas pour `tech-nrj`**. Meme
+> question, meme systeme, deux identites : c'est la demonstration qui tient
+> dans les deux chemins.
+
 **Acces, forme breve :** `--groups` vide → `check_access -> arret: access_denied`,
 avant toute recherche.
 

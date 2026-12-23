@@ -32,6 +32,20 @@ COPY src ./src
 # Les prompts sont des fichiers de donnees hors du paquet : sans eux la
 # generation echoue sur un gabarit introuvable. Ils manquaient a l'image.
 COPY prompts ./prompts
+
+# torch d'abord, et en version processeur seulement.
+#
+# `sentence-transformers` tire torch, et sur Linux l'index par defaut sert la
+# variante CUDA : une douzaine de roues `nvidia-*` plus `triton` (285 Mo a lui
+# seul), environ 3 Go. Le conteneur n'a pas de GPU — Docker Desktop sous
+# Windows ne relaie pas la RTX 3050 sans configuration dediee, absente ici —
+# donc ces roues ne peuvent jamais servir. Une construction a d'ailleurs
+# echoue en les telechargeant (« error reading from server: EOF »), et le
+# disque C: est tombe sous 500 Mo libres pendant l'operation.
+#
+# Installer torch depuis l'index processeur avant le paquet suffit : la ligne
+# suivante le trouve deja satisfait et ne redescend pas la variante CUDA.
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch
 RUN pip install --no-cache-dir ".[retrieval,embeddings,ingestion,ui,agent,mcp,api,mlops]"
 
 # Sans cela, `PROJECT_ROOT` se calcule depuis le paquet installe et vaut
