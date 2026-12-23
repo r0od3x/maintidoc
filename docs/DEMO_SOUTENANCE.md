@@ -5,14 +5,57 @@
 
 ## Avant de commencer
 
-```bash
-# 1. Le serveur de modeles (sinon : « Modele indisponible via Ollama »)
-D:/ollama/ollama serve          # a laisser tourner dans une fenetre a part
+### Regle imperative : la generation et Docker ne tiennent pas ensemble
 
-# 2. Prechauffer le 7B hors demonstration : 67,5 s de chargement depuis le
-#    disque mecanique, qu'il vaut mieux ne pas subir devant le jury.
+Mesure du 23 decembre, apres le fichier d'echange borne a 6 Go (limite de
+validation 21,8 Go) :
+
+| Etat de Docker Desktop | Chargement du 7B |
+|---|---|
+| en marche, conteneurs arretes | ❌ `cannot allocate 1,29 GiB CPU buffer` |
+| **quitte, WSL arrete** | ✅ repond |
+
+Ce n'est pas la VRAM : WSL2 reserve de la memoire validee que le 7B reclame
+ensuite d'un seul bloc. Le 3B, lui, se charge avec Docker en marche (reponse
+correcte en 57 s, 6 preuves sur 6 du bon equipement).
+
+**Consequence : la demonstration a deux modes, et il faut choisir lequel on
+montre quand.**
+
+```bash
+# --- MODE A : generation certifiee (points 2, 3, 4, 7) -------------------
+# Docker QUITTE. L'index est le fichier local, pas le serveur Qdrant
+# (qui vit dans un conteneur). Verifie : 351 points texte + 46 visuels.
+wsl --shutdown                               # et quitter Docker Desktop
+D:/ollama/ollama serve                       # fenetre a part
 OLLAMA_MODELS=D:/ollama/models D:/ollama/ollama run qwen2.5vl:7b "ok"
+export MAINTIDOC_QDRANT_LOCAL=true
+
+# --- MODE B : deploiement, interface conteneurisee, MLflow (point 6) -----
+# Docker en marche, index sur le serveur Qdrant, GENERATION INDISPONIBLE.
+docker compose up -d
+export MAINTIDOC_QDRANT_LOCAL=false MAINTIDOC_QDRANT_URL=http://127.0.0.1:6333
 ```
+
+Si l'on tient a montrer une reponse generee pendant le mode B, utiliser le
+**3B** : il se charge, mais il certifie moins souvent — c'est le defaut 11.
+
+**Mode A verifie le 23 decembre a 13 h 32**, index fichier local, Docker
+quitte :
+
+```
+Statut : answered                                      43,3 s / 60 s
+1 appel de modele, 1 tour de recherche
+check_access -> retrieve -> equipement reconnu: SAN-R240 -> compose -> verify
+source : SAN-R240-NOTE:p1:p01_text_01
+« le micrologiciel est en attente de validation »
+```
+
+Chargement du 7B : 57,2 s, hors budget — d'ou le prechauffage.
+
+Le prechauffage du 7B reste necessaire dans les deux cas : 67,5 s de
+chargement depuis le disque mecanique, qu'il vaut mieux ne pas subir devant
+le jury.
 
 **Configuration qui marche** — a utiliser partout :
 

@@ -49,15 +49,21 @@ Chiffres mesurés, pas estimés :
 
 ### Ce qui reste, et pourquoi
 
-Deux limites tiennent au **matériel de cette machine** (4 Go de VRAM, limite de
-validation 19,8 Go, modèles sur disque mécanique) :
+Trois limites tiennent au **matériel de cette machine** (4 Go de VRAM, limite de
+validation 21,8 Go, modèles sur disque mécanique) :
 
 - la branche **dense** et le modèle 7B ne tiennent pas ensemble — la
   configuration retenue est lexicale, ce que la mesure justifie par ailleurs ;
-- une **première question à froid** coûte 67,5 s de chargement, hors budget.
+- une **première question à froid** coûte 67,5 s de chargement, hors budget ;
+- le **7B et Docker Desktop** ne tiennent pas ensemble non plus : WSL2 réserve
+  de la mémoire validée que le 7B réclame ensuite d'un seul bloc. La
+  démonstration a donc deux modes, décrits dans
+  [`docs/DEMO_SOUTENANCE.md`](docs/DEMO_SOUTENANCE.md) (défaut 21).
 
-Deux autres tiennent à la **virtualisation désactivée au BIOS** : Docker n'a
-jamais été construit, et l'index local reste limité à un seul processus.
+Les deux limites qui tenaient à la **virtualisation désactivée au BIOS** sont
+levées : elle a été activée le 23 décembre, l'image Docker est construite, les
+cinq services tournent, et Qdrant en mode serveur accepte plusieurs processus
+simultanés — ce que l'index fichier refusait.
 
 Une tient à un **résultat négatif assumé** : la branche visuelle est au niveau
 du hasard, parce que CLIP produit 34 vecteurs distincts pour 46 figures

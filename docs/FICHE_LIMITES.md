@@ -43,6 +43,27 @@ ete faite, et l'hypothese est fausse sur cette machine.
 > dense n'est jamais charge et le 7B a la place. Mesure et parcours complets :
 > [09_chaine_complete.md](preuves/09_chaine_complete.md) §5.
 >
+> **Une condition s'est ajoutee le 23 decembre, et elle est contraignante :
+> le 7B ne se charge pas tant que Docker Desktop tourne.** Mesure avec le
+> fichier d'echange borne a 6 Go (limite de validation 21,8 Go) :
+>
+> | Etat de Docker Desktop | Chargement du 7B |
+> |---|---|
+> | en marche, conteneurs pourtant arretes | ❌ `cannot allocate 1,29 GiB CPU buffer` |
+> | quitte, `wsl --shutdown` | ✅ repond |
+>
+> WSL2 reserve de la memoire validee que le 7B reclame ensuite d'un seul
+> bloc ; arreter les conteneurs ne la rend pas. Les 33 a 39 s mesures en
+> phase 9 l'ont ete **avant l'installation de Docker**, et restent
+> reproductibles dans les memes conditions — Docker quitte : rejoue le
+> 23 decembre a 13 h 32 sur l'index fichier local, `answered` en **43,3 s**
+> pour un budget de 60 s, un seul appel de modele, source
+> `SAN-R240-NOTE:p1:p01_text_01`. C'est le defaut 21.
+>
+> Le 3B, lui, se charge avec Docker en marche : reponse correcte sur le
+> SAN-RACK 240 en 57 s, 6 preuves sur 6 du bon equipement. Il certifie
+> moins souvent, ce qui est l'objet meme de ce defaut.
+>
 > Le reste de cette section decrit l'etat anterieur et reste valable pour ce
 > qu'il mesure : le 3B ne certifie toujours pas, et la branche dense reste
 > inutilisable en meme temps que le 7B.
@@ -428,6 +449,7 @@ arriere n'a jamais ete jouee. « Lance ici » n'est pas « deploye ».
 | 18 | reference complete recopiee dans `document_id` | ✅ corrige en code | [09](preuves/09_chaine_complete.md) §3 |
 | 19 | question de clarification jetee a l'affichage | ✅ corrige | [09](preuves/09_chaine_complete.md) §4 |
 | 20 | la reconnaissance d'equipement ignorait les modeles abreges (`SAN-R240` ↔ « SAN-RACK 240 ») | ✅ corrige — **1/6 → 6/6** preuves du bon equipement | 5.1 |
+| 21 | le 7B ne se charge pas tant que Docker Desktop tourne | ouvert — **contourne par la conduite de demonstration** (deux modes) | 2.1 |
 
 Les defauts 17 a 20 ont ete trouves **en executant la chaine complete**, non en
 la relisant. Aucun n'aurait ete visible autrement : le 17 ne produisait aucune

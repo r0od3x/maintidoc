@@ -1,7 +1,8 @@
 # MaintiDoc — Tableau de bord
 
-Mis a jour : **2026-12-22** · Position : **phase 5 sur 7** (feuille de route
-officielle) · Plan complet : [docs/PLAN_ACHEVEMENT.md](docs/PLAN_ACHEVEMENT.md)
+Mis a jour : **2026-12-23** · Position : **les 7 phases du cahier des charges
+sont couvertes**, plus quatre phases de consolidation (8 a 11) · Plan complet :
+[docs/PLAN_ACHEVEMENT.md](docs/PLAN_ACHEVEMENT.md)
 
 Legende : ✅ fait et **prouve par execution** · 🟡 code ecrit, pas encore
 execute · ⬜ pas commence · 🔴 bloque par une cause externe
@@ -22,7 +23,7 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 | 4 | Connecter MCP | ✅ **client reel + PostgreSQL** | [04_mcp.md](docs/preuves/04_mcp.md) |
 | 5 | Securite et gouvernance | ✅ **identite verifiee, audit** | [05_securite.md](docs/preuves/05_securite.md) |
 | 6 | Evaluation et fine-tuning | 🟡 **recherche mesuree sur 150 scenarios ; fine-tuning : resultat negatif documente** | [06_evaluation.md](docs/preuves/06_evaluation.md) |
-| 7 | Deploiement et produit final | 🟡 **interface reelle, Docker non verifie** | [07_produit.md](docs/preuves/07_produit.md) |
+| 7 | Deploiement et produit final | ✅ **5 services en marche ; image construite et lancee** | [07_produit.md](docs/preuves/07_produit.md) |
 | 8 | Murs materiels | 🟡 **plantages supprimes ; defaut 16 bloque par le controleur RST** | [08_murs_materiels.md](docs/preuves/08_murs_materiels.md) |
 | 9 | Chaine complete de bout en bout | ✅ **`answered` en 33–39 s ; ticket approuve par un 2e processus** | [09_chaine_complete.md](docs/preuves/09_chaine_complete.md) |
 | 10 | Jeu de test du §10, dans sa repartition | 🟡 **150 scenarios conformes ; 2 objectifs sur 4 tenus** | [10_cahier_des_charges.md](docs/preuves/10_cahier_des_charges.md) |
@@ -166,7 +167,10 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 ## Etat permanent
 
 ```
-264 passed (+ 12 infra), 33 deselected   ·   ruff : propre
-PostgreSQL 16.10 sur 127.0.0.1:5433 (lance a la main, ne survit pas au redemarrage)
-Ollama sur 127.0.0.1:11434 — qwen2.5vl:3b par defaut (.env)
+412 passed, 36 deselected   ·   ruff : propre
+Composition Docker : qdrant 6333, postgres 5432, seaweedfs 8333, mlflow 5000, app 8501
+Index : 351 points texte + 46 visuels, en fichier local ET sur le serveur Qdrant
+Ollama sur 127.0.0.1:11434 — qwen2.5vl:3b par defaut (.env), 7B pour la demonstration
+Attention : le 7B ne se charge pas tant que Docker tourne (defaut 21, deux modes
+de demonstration dans DEMO_SOUTENANCE.md)
 ```
