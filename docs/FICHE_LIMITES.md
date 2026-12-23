@@ -538,7 +538,7 @@ ailleurs — la chaine complete rend `answered` en 33 a 39 s.
 | # | Livrable | Etat | Ou |
 |---|---|---|---|
 | 1 | Cadrage et architecture | ✅ objectifs, perimetre, diagrammes, flux, risques | [CADRAGE.md](CADRAGE.md) |
-| 2 | Depot documente | ✅ code, README, environnement reproductible, prompts, scripts, **488 tests** (+ 5 d'interface sous `-m infra`) | [README](../README.md) |
+| 2 | Depot documente | ✅ code, README, environnement reproductible, prompts, scripts, **496 tests** (+ 5 d'interface sous `-m infra`) | [README](../README.md) |
 | 3 | Prototype | 🟡 question + photo, reponse sourcee, MCP, ticket approuve — la photo herite du defaut 8 | [09](preuves/09_chaine_complete.md) |
 | 4 | Evaluation | 🟡 jeu de test, resultats ✅ ; la **comparaison avant/apres adaptation** est un resultat negatif argumente, pas une comparaison | [10](preuves/10_cahier_des_charges.md) |
 | 5 | Fiche de limites | ✅ ce document | — |

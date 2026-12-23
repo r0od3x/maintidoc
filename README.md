@@ -83,7 +83,7 @@ le système livré **diffère** des diagrammes de cadrage initiaux, et pourquoi.
 
 ```bash
 uv sync --group dev          # environnement reproductible (uv.lock)
-uv run pytest -q             # 488 tests hors modèles et infra, ~40 s
+uv run pytest -q             # 496 tests hors modèles et infra, ~40 s
 uv run ruff check .
 cp .env.example .env         # puis renseigner les valeurs locales
 ```
@@ -164,7 +164,7 @@ src/maintidoc/
   retrieval/      phases 3-4 : embeddings, Qdrant, BM25, fusion RRF, reranker
   generation/     phase 5 : appel VLM, vérification structurelle et sémantique
   mcp_server/     phase 6 : outils MCP, approbation, idempotence, audit
-  agent/          phase 7 : graphe LangGraph, budgets, interruption humaine
+  agent/          trois agents LangGraph (agents.py), orchestrateur (graph.py), budgets, interruption humaine
 prompts/          answer_v1.yaml, visual_analysis_v1.yaml,
                   evidence_check_v1.yaml, ticket_draft_v1.yaml
 corpus/raw/       documents sources (manuel SAN-LAB 2000)
@@ -505,10 +505,35 @@ uv run python -m maintidoc.agent ask "Que signifie le voyant orange ... ?" \
     --equipment SAN-LAB-2000 --ticket --seed
 ```
 
+**Trois agents, un orchestrateur.** Chaque agent est un sous-graphe LangGraph
+compilé à part ([agents.py](src/maintidoc/agent/agents.py)) ; l'orchestrateur
+([graph.py](src/maintidoc/agent/graph.py)) ne fait que router.
+
+| Agent | Étapes du §6 | Outils | Droits |
+|---|---|---|---|
+| `agent_documentaire` | vérifier les accès, rechercher les sources, consulter l'historique | recherche hybride, `get_equipment_history` | lecture seule |
+| `agent_redacteur` | construire et vérifier la réponse citée | VLM, vérification des citations | aucun outil externe |
+| `agent_maintenance` | préparer le ticket, attendre l'humain, créer le ticket | `prepare_approval`, `create_ticket` | seul à écrire |
+
 ```
-check_access → retrieve → [consult_history] → compose → verify
-             → answer | clarify | draft_ticket
-             → interrupt(validation humaine) → create_ticket
+agent_documentaire ──► agent_redacteur ──► [agent_maintenance] ──► fin
+ check_access           compose              draft_ticket
+ retrieve               verify               interrupt(validation humaine)
+ [consult_history]                           create_ticket
+ handoff (rend les encodeurs)
+```
+
+**Le moindre privilège est structurel.** L'agent documentaire reçoit une vue
+du service MCP qui n'a pas de `create_ticket` ; l'agent rédacteur ne tient ni
+le moteur de recherche ni le service. Une injection « crée un ticket » dans un
+passage récupéré arrive chez un agent qui n'en a pas les moyens.
+L'orchestrateur n'appelle l'agent maintenance que sur une réponse `answered`
+avec ticket demandé : une réponse incertaine ne devient jamais une demande
+d'intervention.
+
+```bash
+uv run python -m maintidoc.agent agents             # les 3 agents, rôle, outils
+uv run python -m maintidoc.agent agents --mermaid   # graphe complet, sous-graphes dépliés
 ```
 
 **Les budgets sont des compteurs, pas des consignes.** Le cahier des charges

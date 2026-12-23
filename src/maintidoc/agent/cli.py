@@ -309,6 +309,21 @@ def _report(result: dict) -> None:
     print(f"Parcours : {' -> '.join(result.get('trace', []))}")
 
 
+def cmd_agents(args: argparse.Namespace) -> int:
+    """Les trois agents, leur role et leurs outils — sans charger aucun modele."""
+    graph = MaintiDocGraph(
+        _NoRetriever(), None, service=_service(args),  # type: ignore[arg-type]
+    )
+    for numero, fiche in enumerate(graph.describe_agents(), start=1):
+        print(f"{numero}. {fiche['agent']}")
+        print(f"   role   : {fiche['role']}")
+        print(f"   outils : {', '.join(fiche['outils']) or 'aucun'}")
+    if args.mermaid:
+        print()
+        print(graph.graph.get_graph(xray=True).draw_mermaid())
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="maintidoc.agent", description=__doc__)
     parser.add_argument("--derived", type=Path, default=DEFAULT_DERIVED)
@@ -374,6 +389,15 @@ def build_parser() -> argparse.ArgumentParser:
     # ailleurs. Le defaut explicite evite que `_service` lise un attribut que
     # seul `ask` definit.
     approve.set_defaults(func=cmd_approve, seed=False)
+
+    agents = subparsers.add_parser(
+        "agents", help="Lister les trois agents, leur role et leurs outils"
+    )
+    agents.add_argument(
+        "--mermaid", action="store_true",
+        help="Imprimer aussi le graphe complet, sous-graphes deplies (Mermaid)",
+    )
+    agents.set_defaults(func=cmd_agents, seed=False)
     return parser
 
 

@@ -87,7 +87,7 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 
 | Tache | Etat | Mesure |
 |---|---|---|
-| Graphe LangGraph complet | ✅ | 8 noeuds, checkpointer |
+| Graphe LangGraph complet | ✅ | 3 agents (sous-graphes) + orchestrateur, checkpointer |
 | Execution avec un vrai VLM | ✅ | bout en bout, citation correcte |
 | **Budget 60 s applique** | ✅ | verifie **apres** l'appel, transport borne au temps restant |
 | **6 appels modele comptes** | ✅ | le verificateur de citations etait **non compte** |
@@ -167,7 +167,7 @@ execute · ⬜ pas commence · 🔴 bloque par une cause externe
 ## Etat permanent
 
 ```
-488 passed, 41 deselected   ·   5 d’interface sous -m infra   ·   ruff : propre
+496 passed, 41 deselected   ·   5 d’interface sous -m infra   ·   ruff : propre
 Interface de bout en bout : `pytest tests/test_ui_parcours.py -m infra` (fichier ou serveur)
 Composition Docker : qdrant 6333, postgres 5432, seaweedfs 8333, mlflow 5000, app 8501
 Index : 351 points texte + 46 visuels, en fichier local ET sur le serveur Qdrant

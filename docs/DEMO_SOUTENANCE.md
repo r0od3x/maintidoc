@@ -93,6 +93,39 @@ meilleur » tout court ne l'est pas.
 
 ---
 
+## 0 — Les trois agents
+
+```bash
+uv run python -m maintidoc.agent agents             # role et outils de chacun
+uv run python -m maintidoc.agent agents --mermaid   # graphe, sous-graphes deplies
+```
+
+```
+1. agent_documentaire  recherche_hybride, get_equipment_history   lecture seule
+2. agent_redacteur     vlm, verification_des_citations            aucun outil externe
+3. agent_maintenance   prepare_approval, create_ticket            seul a ecrire
+```
+
+Trois sous-graphes LangGraph compiles a part, un orchestrateur qui route. Ce
+qu'il faut dire : **le decoupage suit les droits, pas seulement les etapes**.
+L'agent documentaire tient une vue MCP sans `create_ticket` ; une injection
+dans un passage recupere arrive donc chez un agent qui ne peut pas ecrire.
+
+**Verifie le 23 decembre vers 19 h 30**, 3B, chaine reelle (budget porte a 300 s
+pour cet essai seulement : le 3B depasse les 60 s, le 7B les tient) :
+
+```
+Parcours : agent: agent_documentaire -> check_access -> retrieve (tour 1)
+  -> equipement reconnu: SAN-2000 -> consult_history (MCP)
+  -> agent: agent_redacteur -> compose -> verify: needs_clarification
+```
+
+L'agent maintenance n'est **pas** appele : la reponse n'a pas tenu
+(`needs_clarification`), et l'orchestrateur ne transforme jamais une reponse
+incertaine en ticket. Le parcours complet jusqu'au ticket, interruption levee
+dans l'agent maintenance puis reprise par une **seconde instance** du graphe
+sur le meme fichier SQLite, est fixe par `tests/test_trois_agents.py`.
+
 ## 1 et 2 — Question avec photo, reponse citant page et figure
 
 **Interface :**
@@ -267,7 +300,7 @@ Chiffres a avoir en tete :
 | Etancheite ACL | **1,000** (0 fuite sur 150) |
 | p95 de recherche | 232,6 ms (dense) · **1,9 ms** (lexical) |
 | Chaine complete | **33–43 s** / budget 60 s |
-| Tests | **488** (+ 5 d'interface sous `-m infra`, en mode fichier comme serveur) |
+| Tests | **496** (+ 5 d'interface sous `-m infra`, en mode fichier comme serveur) |
 
 **Si le jury ouvre le §10 sur la composition du jeu** — c'est la question a
 preparer, parce que la reponse honnete est « corrigee en phase 10 » :
