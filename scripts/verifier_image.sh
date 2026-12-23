@@ -1,32 +1,37 @@
 #!/usr/bin/env bash
 # L'image du conteneur correspond-elle au code de l'arbre de travail ?
 #
-# `docker compose up -d` **redemarre** un conteneur ; il ne le reconstruit pas.
-# Le piege s'est referme deux fois en une journee : une interface servie par
-# une image vieille de huit heures, puis une image construite quatre minutes
-# avant un correctif. Dans les deux cas tout repondait HTTP 200.
+# `docker compose up -d` **redemarre** un conteneur ; il ne le reconstruit pas,
+# et `docker compose build` ne recree pas le conteneur. Le piege s'est referme
+# trois fois en une journee, chaque fois avec tous les services en HTTP 200.
 #
-# Ce script compare l'empreinte de `src/maintidoc` dans l'image a celle de
-# l'arbre de travail. Il ne corrige rien : il dit s'il faut reconstruire.
+# Les fins de ligne sont normalisees avant l'empreinte. Sans cela, le depot
+# etant en CRLF sous Windows et l'image en LF, **les 87 fichiers** different et
+# le script annonce « perimee » quelle que soit l'image — un faux positif qui
+# ressemble exactement a une vraie detection. La premiere version de ce script
+# a ainsi signale une image effectivement perimee, par chance et non par
+# mesure.
 set -o pipefail
 
-empreinte_hote() {
-  find src/maintidoc -name '*.py' -type f | LC_ALL=C sort |
-    xargs sha256sum | sha256sum | cut -d' ' -f1
+# Empreinte : pour chaque fichier, son chemin relatif puis l'empreinte de son
+# contenu prive des retours chariot. Le chemin est inclus pour qu'un simple
+# renommage soit detecte.
+empreintes() {
+  local racine="$1" prefixe="$2"
+  find "$racine" -name '*.py' -type f | LC_ALL=C sort | while read -r f; do
+    printf '%s %s\n' "${f#"$prefixe"}" "$(tr -d '\r' < "$f" | sha256sum | cut -d' ' -f1)"
+  done
 }
 
-empreinte_image() {
-  docker compose exec -T app sh -c "
-    find /app/src/maintidoc -name '*.py' -type f | LC_ALL=C sort |
-      xargs sha256sum | sed 's#/app/##' | sha256sum | cut -d' ' -f1
-  " 2>/dev/null | tr -d '\r'
-}
-
-hote=$(empreinte_hote)
-image=$(empreinte_image)
+hote=$(empreintes "src/maintidoc" "src/" | sha256sum | cut -d' ' -f1)
+image=$(docker compose exec -T app sh -c '
+  find /app/src/maintidoc -name "*.py" -type f | LC_ALL=C sort | while read -r f; do
+    printf "%s %s\n" "${f#/app/src/}" "$(tr -d "\r" < "$f" | sha256sum | cut -d" " -f1)"
+  done | sha256sum | cut -d" " -f1
+' 2>/dev/null | tr -d '\r')
 
 if [ -z "$image" ]; then
-  echo "conteneur 'app' injoignable — lancer : docker compose up -d app"
+  echo "  conteneur 'app' injoignable — lancer : docker compose up -d app"
   exit 2
 fi
 
@@ -35,5 +40,5 @@ if [ "$hote" = "$image" ]; then
   echo "  => l'image est a jour"
   exit 0
 fi
-echo "  => IMAGE PERIMEE : lancer 'docker compose build app' puis 'docker compose up -d app'"
+echo "  => IMAGE PERIMEE : 'docker compose build app' PUIS 'docker compose up -d app'"
 exit 1
