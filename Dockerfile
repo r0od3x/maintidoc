@@ -29,7 +29,15 @@ WORKDIR /app
 # quand seul le code change.
 COPY pyproject.toml README.md ./
 COPY src ./src
-RUN pip install --no-cache-dir ".[retrieval,embeddings,ingestion,ui,agent,mcp]"
+# Les prompts sont des fichiers de donnees hors du paquet : sans eux la
+# generation echoue sur un gabarit introuvable. Ils manquaient a l'image.
+COPY prompts ./prompts
+RUN pip install --no-cache-dir ".[retrieval,embeddings,ingestion,ui,agent,mcp,api,mlops]"
+
+# Sans cela, `PROJECT_ROOT` se calcule depuis le paquet installe et vaut
+# /usr/local/lib/python3.12 : le corpus et les prompts sont alors cherches a
+# cote de l'interpreteur, et l'interface demarre sur un corpus vide.
+ENV MAINTIDOC_PROJECT_ROOT=/app
 
 # Le corpus et les index derives sont montes, pas copies : ils pesent plus que
 # l'image et changent a chaque ingestion.

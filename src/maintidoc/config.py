@@ -8,13 +8,32 @@ serialized settings dump.
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+def _project_root() -> Path:
+    """Racine du projet, surchargeable par l'environnement.
+
+    `Path(__file__).parents[2]` donne la racine quand on execute depuis une
+    copie de travail (`src/maintidoc/config.py`). **Une fois le paquet
+    installe**, il donne `/usr/local/lib/python3.12`, et le corpus comme les
+    prompts sont cherches a cote de l'interpreteur. L'image Docker etait donc
+    incapable de trouver quoi que ce soit : « Corpus derive vide sous
+    /usr/local/lib/python3.12/corpus/derived ».
+
+    `MAINTIDOC_PROJECT_ROOT` permet de le dire explicitement — c'est ce que
+    fait la composition.
+    """
+    declared = os.environ.get("MAINTIDOC_PROJECT_ROOT")
+    return Path(declared).resolve() if declared else Path(__file__).resolve().parents[2]
+
+
+PROJECT_ROOT = _project_root()
 PROMPTS_DIR = PROJECT_ROOT / "prompts"
 CORPUS_DIR = PROJECT_ROOT / "corpus"
 

@@ -220,11 +220,17 @@ def main() -> None:
         st.caption(f"{len(result.bundle.items)} elements · {elapsed:.0f} ms")
         for item in result.bundle.items:
             with st.container(border=True):
-                st.markdown(f"**`{item.ref}`**")
+                st.markdown(f"**`{item.ref}`** · {item.modality.value}")
                 if item.image_uri:
                     st.caption(f"figure : {item.image_uri}")
-                if item.text:
-                    st.write(item.text)
+                # `excerpt`, pas `text` : le contrat `Evidence` ne porte pas
+                # de champ `text`, et cette ligne levait AttributeError des
+                # qu'une preuve s'affichait. L'onglet n'avait donc jamais pu
+                # rendre un extrait. Le meme ecart existait dans l'API, pour
+                # la meme raison : un nom plausible, jamais confronte au
+                # contrat.
+                if item.excerpt:
+                    st.write(item.excerpt)
         if not result.bundle.items:
             st.info("Aucun element accessible pour cette identite.")
 
@@ -258,7 +264,7 @@ def main() -> None:
             )
         st.subheader("Injection documentaire")
         findings = scan_bundle(result.bundle.items)
-        if suspicion.suspicious:
+        if suspicion.suspected:
             st.warning(f"Question suspecte : {suspicion.patterns}")
         if findings:
             for finding in findings:
