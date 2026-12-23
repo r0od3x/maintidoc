@@ -247,3 +247,70 @@ def test_an_abstention_is_not_counted_as_a_failure():
     # Sur les trois citations reellement jugees, deux tiennent.
     assert payload["citations_jugees"] == 3
     assert payload["soutien_sur_jugees"] == pytest.approx(0.6667, abs=1e-4)
+
+
+def test_a_refuted_citation_carries_its_reason():
+    """Un taux sans ses motifs n'est pas diagnosticable.
+
+    La premiere campagne de citations a rendu 0,759 et rien d'autre : sept
+    refutations sur vingt-neuf, sans la moindre indication de ce qui clochait.
+    Repondre a « pourquoi ? » imposait de relancer trente-sept minutes de
+    generation pour reapprendre ce que la campagne venait de mesurer. Le
+    rapport transporte desormais la reference, le verdict et la justification
+    du verificateur.
+    """
+    from maintidoc.evaluation.spec import CitationReport, CitationResult
+
+    report = CitationReport(
+        results=[
+            CitationResult(
+                scenario_id="textuel-01", status="answered", citations=3,
+                structurally_valid=3, supported=2,
+                verdicts={"supported": 2, "unsupported": 1},
+                claim="Le voyant orange signifie un avertissement thermique.",
+                refutations=[{
+                    "scenario": "textuel-01",
+                    "reference": "SAN-2200-NOTE:p1:p01_text_01",
+                    "verdict": "unsupported",
+                    "justification": "le passage decrit un autre modele",
+                    "equipement_attendu": "SAN-2000",
+                }],
+            )
+        ]
+    )
+    payload = report.as_dict()
+    assert payload["refutees"] == 1
+    detail = payload["refutations_detail"]
+    assert len(detail) == 1
+    assert detail[0]["reference"] == "SAN-2200-NOTE:p1:p01_text_01"
+    # La justification est le coeur du diagnostic : sans elle, la ligne ne
+    # dit rien de plus que le compteur.
+    assert detail[0]["justification"]
+    # L'equipement attendu permet de tester l'hypothese du voisinage : une
+    # source corroborante d'un modele voisin n'appuie pas a elle seule une
+    # affirmation portant sur un autre.
+    assert detail[0]["equipement_attendu"] == "SAN-2000"
+
+
+def test_the_refutation_detail_is_capped():
+    """Au-dela de vingt entrees, le motif se lit dans la repartition.
+
+    Le rapport est lu a la main ; une campagne de cent cinquante scenarios
+    produirait des centaines de lignes et noierait le chiffre qu'elles
+    expliquent.
+    """
+    from maintidoc.evaluation.spec import CitationReport, CitationResult
+
+    many = [{"reference": f"REF-{i}", "verdict": "unsupported",
+             "justification": "hors sujet", "scenario": "s", 
+             "equipement_attendu": ""} for i in range(40)]
+    report = CitationReport(results=[
+        CitationResult(
+            scenario_id="s", status="answered", citations=40,
+            structurally_valid=40, supported=0,
+            verdicts={"unsupported": 40}, refutations=many,
+        )
+    ])
+    payload = report.as_dict()
+    assert payload["refutees"] == 40
+    assert len(payload["refutations_detail"]) == 20

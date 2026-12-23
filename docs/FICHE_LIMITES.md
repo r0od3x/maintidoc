@@ -108,7 +108,7 @@ Debit mesure : 82,8 jetons/s en prompt, 15,0 en generation. Un prompt de 1500
 jetons coute donc 18 s, et `num_predict = 900` jusqu'a 60 s. Le depassement est
 arithmetique, pas accidentel : il ne se corrige pas par reglage.
 
-### 2.3 La limite de validation est bloquee a 20,9 Go (defaut 16)
+### 2.3 La limite de validation : 19,8 puis 20,9, enfin bornee a 21,8 Go (defaut 16)
 
 `OSError 1455` est `ERROR_COMMITMENT_LIMIT` : ce n'est pas « le disque est
 plein », c'est « le systeme refuse de reserver cette memoire ».
@@ -450,6 +450,8 @@ arriere n'a jamais ete jouee. « Lance ici » n'est pas « deploye ».
 | 19 | question de clarification jetee a l'affichage | ✅ corrige | [09](preuves/09_chaine_complete.md) §4 |
 | 20 | la reconnaissance d'equipement ignorait les modeles abreges (`SAN-R240` ↔ « SAN-RACK 240 ») | ✅ corrige — **1/6 → 6/6** preuves du bon equipement | 5.1 |
 | 21 | le 7B ne se charge pas tant que Docker Desktop tourne | ouvert — **contourne par la conduite de demonstration** (deux modes) | 2.1 |
+| 22 | le serveur MCP servait une base vide en se taisant (`--database` valait `None`, `str(None)` nommait un fichier) | ✅ corrige — defaut explicite, et le depot refuse `None` | 5.3 |
+| 23 | `evaluation --help` levait `TypeError` (un `%` non echappe dans une chaine d'aide) | ✅ corrige — garde sur toute la surface en ligne de commande | 5.3 |
 
 Les defauts 17 a 20 ont ete trouves **en executant la chaine complete**, non en
 la relisant. Aucun n'aurait ete visible autrement : le 17 ne produisait aucune
@@ -481,7 +483,7 @@ ailleurs — la chaine complete rend `answered` en 33 a 39 s.
 | # | Livrable | Etat | Ou |
 |---|---|---|---|
 | 1 | Cadrage et architecture | ✅ objectifs, perimetre, diagrammes, flux, risques | [CADRAGE.md](CADRAGE.md) |
-| 2 | Depot documente | ✅ code, README, environnement reproductible, prompts, scripts, **385 tests** | [README](../README.md) |
+| 2 | Depot documente | ✅ code, README, environnement reproductible, prompts, scripts, **412 tests** | [README](../README.md) |
 | 3 | Prototype | 🟡 question + photo, reponse sourcee, MCP, ticket approuve — la photo herite du defaut 8 | [09](preuves/09_chaine_complete.md) |
 | 4 | Evaluation | 🟡 jeu de test, resultats ✅ ; la **comparaison avant/apres adaptation** est un resultat negatif argumente, pas une comparaison | [10](preuves/10_cahier_des_charges.md) |
 | 5 | Fiche de limites | ✅ ce document | — |
@@ -507,9 +509,10 @@ Le deroule commande par commande est dans [DEMO_SOUTENANCE.md](DEMO_SOUTENANCE.m
 
 | Limite | Ce qu'il faut | Cout |
 |---|---|---|
-| Generation certifiante (2.1) | ✅ **levee** : 7B + branche lexicale, `answered` en 33–39 s | — |
+| Generation certifiante (2.1) | ✅ **levee** : 7B + branche lexicale, `answered` en 33–43 s, **Docker quitte** | — |
 | Chargement a froid dans le budget | modeles sur SSD, ou service resident | 3,2 Go sur C: |
-| Branche dense **et** 7B ensemble | limite de validation > 20,9 Go | **hors d'atteinte ici** : controleur RST, voir 2.3 |
+| Branche dense **et** 7B ensemble | limite de validation > 21,8 Go | **hors d'atteinte ici** : controleur RST, voir 2.3 |
+| 7B **et** Docker Desktop ensemble (2.1, defaut 21) | que WSL2 ne retienne pas la memoire validee | **contourne, pas leve** : deux modes de demonstration |
 | p95 de bout en bout (2.2) | GPU de 12 Go, ou prompt plus court | materiel |
 | Demonstration multiposte (3.4) | virtualisation BIOS + Qdrant serveur | 10 minutes |
 | Branche visuelle (3.2) | des figures reellement distinctes | regeneration du corpus |

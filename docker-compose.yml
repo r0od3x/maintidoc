@@ -75,7 +75,7 @@ services:
       MAINTIDOC_QDRANT_LOCAL: "false"
       MAINTIDOC_POSTGRES_DSN: postgresql://maintidoc:${POSTGRES_PASSWORD:?}@postgres:5432/maintidoc
       MAINTIDOC_S3_ENDPOINT: http://seaweedfs:8333
-      # Variable distincte, et c'est deliberе. `MAINTIDOC_OLLAMA_HOST` vaut
+      # Variable distincte, et c'est delibere. `MAINTIDOC_OLLAMA_HOST` vaut
       # `http://127.0.0.1:11434` dans le `.env`, ce qui est juste sur l'hote
       # et faux dans un conteneur, ou 127.0.0.1 designe le conteneur
       # lui-meme. Compose heritait de cette valeur et la generation tombait

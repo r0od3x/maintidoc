@@ -437,7 +437,7 @@ def build_parser() -> argparse.ArgumentParser:
     spec.set_defaults(func=cmd_spec)
 
     citations = sub.add_parser(
-        "citations", help="Le seuil de 90 % de citations soutenues (§10)"
+        "citations", help="Le seuil de 90 %% de citations soutenues (§10)"
     )
     citations.add_argument("--top-k", type=int, default=6)
     citations.add_argument("--limit", type=int, default=20)

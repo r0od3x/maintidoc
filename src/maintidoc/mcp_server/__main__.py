@@ -19,7 +19,7 @@ import asyncio
 import sys
 from pathlib import Path
 
-from maintidoc.config import get_settings
+from maintidoc.config import CORPUS_DIR, get_settings
 from maintidoc.mcp_server.approvals import ApprovalSigner
 from maintidoc.mcp_server.repository import MaintenanceRepository
 from maintidoc.mcp_server.seed import seed
@@ -30,7 +30,18 @@ from maintidoc.mcp_server.service import MaintenanceService
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser("maintidoc.mcp_server")
     parser.add_argument("--user", required=True, help="Identite de la session")
-    parser.add_argument("--database", type=Path, default=None)
+    # Defaut explicite, aligne sur `agent/cli.py`, `evaluation/cli.py` et
+    # `api/wiring.py`. Il valait `None` : `MaintenanceRepository` le
+    # transformait en `str(None)`, ouvrait un fichier nomme « None » et
+    # servait une base vide. Chaque appel d'outil repondait alors
+    # « Equipement inconnu ou acces non autorise » — un refus de securite
+    # parfaitement credible, pour une base qui ne contenait rien.
+    parser.add_argument(
+        "--database",
+        type=Path,
+        default=CORPUS_DIR / "derived" / "maintenance.sqlite3",
+        help="Base de maintenance (defaut : %(default)s)",
+    )
     parser.add_argument("--seed", action="store_true", help="Semer la base")
     return parser
 

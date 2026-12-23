@@ -303,3 +303,5 @@ l'avoir fait est une decision, pas un retard.
 | MLflow | ✅ **exerce** : 50 metriques et le rapport JSON en piece jointe |
 | API | ✅ **FastAPI verifie en HTTP reel** — mais `POST /questions` rend **202**, pas la reponse : la chaine met 33 a 110 s |
 | Fichier d'echange | defaut 16 **non leve** : le controleur Intel RST empeche de placer le pagefile sur D: |
+| Generation **et** Docker | ne tiennent pas ensemble : WSL2 retient la memoire validee que le 7B reclame d'un bloc. Deux modes, voir « Avant de commencer » (defaut 21) |
+| Points 3 et 4 dans l'interface | **ils n'y sont pas** : l'interface n'expose ni l'historique MCP ni le ticket. La demonstration est en ligne de commande, et c'est delibere — elle porte sur **deux processus**, ce qu'un onglet ne montrerait pas |

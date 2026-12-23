@@ -294,6 +294,18 @@ class CitationResult:
     #: 60 % de recouvrement, et agreger UNKNOWN avec UNSUPPORTED transforme un
     #: refus explicite de trancher en verdict negatif.
     verdicts: dict[str, int] = field(default_factory=dict)
+    #: Le detail des citations non soutenues : reference, verdict et la
+    #: justification rendue par le verificateur. Un taux de 0,759 ne dit pas
+    #: *pourquoi* sept citations sur vingt-neuf tombent, et c'est la question
+    #: que pose un lecteur du §10. Sans ce detail, le chiffre n'est pas
+    #: diagnosticable — il faut relancer une campagne de trente-sept minutes
+    #: pour apprendre ce que la campagne precedente savait deja.
+    refutations: list[dict] = field(default_factory=list)
+    #: L'affirmation jugee. `check_grounding` confronte chaque citation a la
+    #: **reponse entiere**, faute de marqueurs en ligne dans `AnswerV1` : la
+    #: consigner permet de distinguer « la source ne dit pas cela » de « la
+    #: source n'appuie qu'une partie de ce qui a ete dit ».
+    claim: str = ""
     elapsed_ms: float = 0.0
     error: str = ""
 
@@ -335,6 +347,12 @@ class CitationReport:
             # s'abstient souvent.
             "soutien_sur_jugees": round(supported / judged, 4) if judged else 0.0,
             "refutees": refuted,
+            # Le detail, pour que le chiffre soit diagnosticable sans relancer
+            # la campagne. Tronque a vingt entrees : au-dela, le motif se lit
+            # dans la repartition, pas dans l'enumeration.
+            "refutations_detail": [
+                r for result in self.results for r in result.refutations
+            ][:20],
             "erreurs": sum(bool(r.error) for r in self.results),
             "erreurs_detail": [r.error for r in self.results if r.error][:5],
         }
@@ -366,6 +384,8 @@ def run_citations(
         error = ""
         status, cited, valid, supported = "", 0, 0, 0
         verdicts: Counter[str] = Counter()
+        refutations: list[dict] = []
+        claim = ""
         try:
             prefer = (
                 detect_model(scenario.question, equipment_codes)
@@ -386,13 +406,28 @@ def run_citations(
                 verdicts = Counter(
                     check.verdict.value for check in outcome.grounding.checks
                 )
+                claim = outcome.answer.answer
+                refutations = [
+                    {
+                        "scenario": scenario.scenario_id,
+                        "reference": check.ref,
+                        "verdict": check.verdict.value,
+                        "justification": check.justification,
+                        # La citation vient-elle du meme equipement que la
+                        # reponse ? C'est l'hypothese a verifier : une source
+                        # corroborante d'un modele voisin n'appuie pas, a elle
+                        # seule, une affirmation portant sur un autre.
+                        "equipement_attendu": prefer[0] if prefer else "",
+                    }
+                    for check in outcome.grounding.inadequate
+                ]
         except Exception as exc:  # noqa: BLE001
             error = f"{type(exc).__name__}: {exc}"
 
         report.results.append(CitationResult(
             scenario_id=scenario.scenario_id, status=status, citations=cited,
             structurally_valid=valid, supported=supported,
-            verdicts=dict(verdicts),
+            verdicts=dict(verdicts), refutations=refutations, claim=claim,
             elapsed_ms=(time.perf_counter() - started) * 1000, error=error,
         ))
         if on_progress:

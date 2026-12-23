@@ -82,6 +82,15 @@ def _now() -> str:
 
 class MaintenanceRepository:
     def __init__(self, path: Path | str = ":memory:") -> None:
+        # `None` n'est pas « le defaut » : `str(None)` vaut « None », un nom de
+        # fichier parfaitement valide. Le depot ouvrait alors une base vide
+        # dans le repertoire courant, sans rien signaler, et tout ce qui en
+        # dependait echouait en silence avec un message de securite.
+        if path is None:
+            raise ValueError(
+                "chemin de base absent : passer un chemin explicite ou "
+                "':memory:'. `None` creerait un fichier nomme « None »."
+            )
         self.path = str(path)
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
