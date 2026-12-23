@@ -151,12 +151,14 @@ def build_pipeline(
         try:
             visual_encoder = build_visual_encoder(settings)
             readiness.visual = True
-            # Mesure de la phase 2, defaut 8 : dix documents partagent une
-            # figure identique au pixel pres, 46 figures pour 17 vecteurs
-            # distincts. La branche est active, pas fiable.
+            # Defaut 8. Le message citait la mesure de la phase 2 (17 vecteurs
+            # distincts pour 46 figures), d'avant la regeneration du corpus et
+            # la completion en carre : il affichait un etat qui n'existait plus.
+            # Mesure actuelle : figure attendue dans les 5 premieres, 3,3 % ->
+            # 16,7 %. La branche est active, pas fiable.
             readiness.reasons["visual"] = (
-                "active, mais au niveau du hasard (defaut 8 : 17 vecteurs "
-                "distincts pour 46 figures)"
+                "active, mais proche du hasard (defaut 8 : la figure attendue "
+                "n'est dans les 5 premieres que dans 16,7 % des cas)"
             )
         except (MemoryError, OSError) as exc:
             readiness.reasons["visual"] = f"{type(exc).__name__}: {exc}"

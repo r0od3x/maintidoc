@@ -247,6 +247,10 @@ six equipements differents et evince la bonne reponse.
 
 ### 3.2 La branche visuelle est au niveau du hasard (defaut 8)
 
+> **Mesure de la phase 2**, avant la regeneration du corpus et la completion en
+> carre. Etat actuel au §7, defaut 8 : figure attendue dans les 5 premieres,
+> **3,3 % → 16,7 %**.
+
 46 figures pour **17 vecteurs distincts** : dix documents partagent une figure
 « circuit documentaire » identique au pixel pres, toutes familles confondues.
 Position de la figure attendue : 37/46, 15/46, 18/46 — le hasard donne ~23.
