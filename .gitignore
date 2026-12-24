@@ -31,3 +31,8 @@ Thumbs.db
 
 # Base MLflow locale (artefact déexécution)
 mlflow.db
+
+# Documents de travail — gardes en local, hors du depot public
+/docs/**/*.md
+/docs/*.pdf
+/TODO.md

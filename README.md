@@ -12,9 +12,6 @@ explicite**.
 > garantit aucun diagnostic et ne remplace ni les procédures de sécurité ni un
 > technicien habilité. Le corpus de démonstration est **fictif**.
 
-Cahier des charges : [`docs/cahier_des_charges.pdf`](docs/cahier_des_charges.pdf) ·
-Feuille de route : [`docs/ROADMAP.md`](docs/ROADMAP.md)
-
 ## État : 7 phases sur 10 — projet en cours
 
 Le socle documentaire est construit et testé : le corpus est ingéré et indexé,
@@ -130,7 +127,7 @@ prompts/          answer_v1.yaml, visual_analysis_v1.yaml,
 corpus/raw/       documents sources (manuel SAN-LAB 2000)
 notebooks/        prototype d'origine, conservé comme référence
 legacy/           application Streamlit du prototype, gelée
-docs/             cahier des charges, feuille de route, schémas
+docs/             schémas
 ```
 
 ## Les contrats
