@@ -469,7 +469,11 @@ def main() -> None:
 
     principal, identity_msg, verified = _principal_from_sidebar()
     if verified:
-        st.sidebar.success(identity_msg) if principal else st.sidebar.info(identity_msg)
+        # Pas d'expression conditionnelle nue : Streamlit afficherait sa valeur.
+        if principal:
+            st.sidebar.success(identity_msg)
+        else:
+            st.sidebar.info(identity_msg)
     else:
         st.sidebar.warning(f"⚠ {identity_msg}")
 
