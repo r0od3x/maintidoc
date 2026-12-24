@@ -58,6 +58,14 @@ class VlmClient(Protocol):
     def available(self) -> bool: ...
 
 
+# Lire les poids depuis le fichier au lieu de les recopier en memoire. Mesure sur
+# cette machine, 7B : 3,7 Go reserves au lieu de 7,3, meme debit (~3,5 jetons/s).
+# Sans cela, l'interface etait arretee faute de memoire des que le modele se
+# chargeait. A passer a **chaque** appel : Ollama recharge le modele si les
+# options de chargement changent d'une requete a l'autre.
+LOAD_OPTIONS = {"use_mmap": True}
+
+
 class OllamaVlmClient:
     """Local Ollama. Nothing leaves the machine.
 
@@ -112,7 +120,7 @@ class OllamaVlmClient:
             self._client().generate(
                 model=self.name,
                 prompt="ok",
-                options={"num_predict": 1},
+                options={**LOAD_OPTIONS, "num_predict": 1},
                 keep_alive=self.keep_alive,
             )
         except Exception as exc:  # noqa: BLE001 — l'indisponibilite se dira plus loin
@@ -143,6 +151,7 @@ class OllamaVlmClient:
                 think=False,
                 format=request.schema or "json",
                 options={
+                    **LOAD_OPTIONS,
                     "temperature": request.temperature,
                     "num_ctx": request.num_ctx,
                     "num_predict": request.num_predict,
