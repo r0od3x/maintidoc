@@ -12,9 +12,6 @@ explicite**.
 > garantit aucun diagnostic et ne remplace ni les procédures de sécurité ni un
 > technicien habilité. Le corpus de démonstration est **fictif**.
 
-Cahier des charges : [`docs/cahier_des_charges.pdf`](docs/cahier_des_charges.pdf) ·
-Feuille de route : [`docs/ROADMAP.md`](docs/ROADMAP.md)
-
 ## État : les 7 phases du cahier des charges sont couvertes
 
 La chaîne complète fonctionne de bout en bout sur cette machine : une question
@@ -22,9 +19,7 @@ en français, la récupération, une réponse **certifiée** avec ses citations
 vérifiées, l'historique consulté via MCP, puis un ticket **approuvé par un
 second processus** — le tout en 33 à 39 s pour un budget de 60 s.
 
-Le projet suit les 7 phases officielles du cahier des charges. La numérotation
-interne du dépôt (10 jalons) est conservée dans
-[`TODO.md`](TODO.md) ; la correspondance y est donnée.
+Le projet suit les 7 phases officielles du cahier des charges.
 
 | Phase officielle | Objet | État |
 |---|---|---|
@@ -57,8 +52,7 @@ validation 21,8 Go, modèles sur disque mécanique) :
 - une **première question à froid** coûte 67,5 s de chargement, hors budget ;
 - le **7B et Docker Desktop** ne tiennent pas ensemble non plus : WSL2 réserve
   de la mémoire validée que le 7B réclame ensuite d'un seul bloc. La
-  démonstration a donc deux modes, décrits dans
-  [`docs/DEMO_SOUTENANCE.md`](docs/DEMO_SOUTENANCE.md) (défaut 21).
+  démonstration a donc deux modes : avec génération, ou avec Docker.
 
 Les deux limites qui tenaient à la **virtualisation désactivée au BIOS** sont
 levées : elle a été activée le 23 décembre, l'image Docker est construite, les
@@ -69,15 +63,7 @@ Une tient à un **résultat négatif assumé** : la branche visuelle est au nive
 du hasard, parce que CLIP produit 34 vecteurs distincts pour 46 figures
 pourtant distinctes à l'octet. Elle est désactivée par défaut.
 
-Tout cela est mesuré et chiffré dans
-[`docs/FICHE_LIMITES.md`](docs/FICHE_LIMITES.md) — 19 défauts, leur état, et ce
-qu'il faudrait pour lever chacun. Le déroulé de démonstration commande par
-commande est dans
-[`docs/DEMO_SOUTENANCE.md`](docs/DEMO_SOUTENANCE.md).
-
-Les objectifs, le périmètre, l'architecture réelle, les flux de données et les
-risques sont dans [`docs/CADRAGE.md`](docs/CADRAGE.md) — qui dit aussi en quoi
-le système livré **diffère** des diagrammes de cadrage initiaux, et pourquoi.
+Les mesures brutes sont dans `docs/preuves/` (rapports JSON des campagnes).
 
 ## Démarrage
 
@@ -170,7 +156,7 @@ prompts/          answer_v1.yaml, visual_analysis_v1.yaml,
 corpus/raw/       documents sources (manuel SAN-LAB 2000)
 notebooks/        prototype d'origine, conservé comme référence
 legacy/           application Streamlit du prototype, gelée
-docs/             cahier des charges, feuille de route, schémas
+docs/             schémas et mesures brutes d'évaluation (JSON)
 ```
 
 ## Les contrats
@@ -616,8 +602,6 @@ Ce qui reste vrai et a été conservé :
 - **les modèles se chargent une fois et se partagent.** Le service de l'API
   devra charger au démarrage, jamais par requête ;
 - les tests modèles restent séparés par module.
-
-Détail et journaux : [`docs/preuves/02_recherche.md`](docs/preuves/02_recherche.md).
 
 ## Ingestion : ce qui a été corrigé
 
